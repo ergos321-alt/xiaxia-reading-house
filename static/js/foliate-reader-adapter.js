@@ -360,18 +360,29 @@ export class FoliateReaderAdapter {
     #applyStyles() {
         if (!this.view) return
         this.view.renderer?.setAttribute('flow', this.flow)
+        if(this.book?.rendition?.layout==='pre-paginated')return
+        const s=window.bookStyle
+        if(s){
+            this.view.renderer?.setAttribute('max-column-count',s.columns)
+            this.view.renderer?.setAttribute('margin',Math.max(10,s.margin))
+            this.view.renderer?.setAttribute('gap','3%')
+        }
         this.view.renderer?.setStyles?.(`
             html { color-scheme: light; }
             body {
                 margin: 0 auto;
                 max-width: 42rem;
-                padding: 1.25rem clamp(1rem, 5vw, 3rem) 4rem;
+                padding: 1rem ${s?.margin??12}px 2rem;
                 box-sizing: border-box;
                 font-size: ${this.preferences.fontSize}px !important;
-                line-height: 1.9 !important;
-                color: #3f3933;
-                background: #f3ecdf;
-                font-family: Georgia, "Noto Serif SC", serif;
+                line-height: ${s?.leading||1.9} !important;
+                color: ${s?.ink||'#3f3933'};
+                background: ${s?.background||'#f3ecdf'};
+                letter-spacing: ${s?.tracking||0}px;
+                font-family: ${s?.family||'serif'};
+            }
+            p {
+                margin-block-end: ${s?.gap??1.1}em;
             }
             img, svg, table { max-width: 100% !important; height: auto; }
             pre { white-space: pre-wrap !important; }
@@ -468,6 +479,7 @@ export class FoliateReaderAdapter {
             // selection handles. Only stop foliate paginator's swipe handler.
             if (this.flow === 'paginated') event.stopImmediatePropagation()
         }
+        window.bindReadingPage?.(doc)
         const selectionChanged = event => {
             if (this.selectionSession !== session) return
             const range = this.#selectionRange(doc)

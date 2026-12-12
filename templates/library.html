@@ -6,14 +6,14 @@
   <meta name="theme-color" content="#f3ecdf">
   <title>共读小屋 · 书架</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<link rel="stylesheet" href="/static/css/shelf.css">
 </head>
 <body class="library-page">
   <header class="site-header">
-    <div>
-      <p class="eyebrow">Xiaxia Reading House</p>
-      <h1>我们的书架</h1>
-    </div>
+    <a href="/study" class="text-button">⌂　共读小屋</a>
     <div class="header-actions">
+      <button id="wishes" class="text-button">愿望单</button>
+      <button id="grid" class="text-button">网格</button>
       <a class="text-button" href="{{ url_for('annotations_management_page') }}">批注管理</a>
       <form method="post" action="{{ url_for('logout') }}">
         <button class="text-button" type="submit">离开小屋</button>
@@ -22,40 +22,18 @@
   </header>
 
   <main class="library-main">
-    <section id="shared-reading-note" class="shared-reading-note" hidden aria-labelledby="shared-reading-title">
-      <div class="shared-note-pin" aria-hidden="true"></div>
-      <p id="shared-reading-title" class="shared-note-kicker">最近一起读到这里</p>
-      <a id="shared-reading-link" href="#">
-        <strong id="shared-reading-book"></strong>
-        <span id="shared-reading-chapter"></span>
-      </a>
-      <div class="shared-note-progress" aria-hidden="true"><span id="shared-reading-progress"></span></div>
-      <p id="shared-reading-percentage" class="shared-note-footnote"></p>
-    </section>
-
-    <section class="upload-panel" aria-labelledby="upload-title">
-      <span class="upload-mark" aria-hidden="true">＋</span>
-      <div class="upload-copy">
-        <h2 id="upload-title">把一本书带回家</h2>
-        <p>支持普通 EPUB2 / EPUB3 与 TXT，单本不超过 {{ max_upload_mb }} MB。</p>
-      </div>
-      <label class="upload-button" for="book-file">从设备中选一本</label>
-      <input id="book-file" type="file" accept=".epub,.txt,application/epub+zip,text/plain" hidden>
-      <div id="upload-status" class="upload-status" aria-live="polite"></div>
-    </section>
-
-    <section aria-labelledby="shelf-title">
-      <div class="section-heading">
-        <h2 id="shelf-title">书架</h2>
-        <span id="book-count" class="muted"></span>
-      </div>
-      <div id="bookshelf" class="bookshelf" aria-live="polite"></div>
-      <div id="empty-shelf" class="empty-state" hidden>
-        <div class="empty-book" aria-hidden="true"></div>
-        <h3>书架还是空的</h3>
-        <p>上传第一本书，我们从这里开始一起读。</p>
-      </div>
-    </section>
+    <nav class="filters">
+      <select id="shelves" aria-label="书架"><option value="shared">共同书架</option><option value="xiaxia">🐱 知夏</option><option value="user">🐶 张超</option><option value="">全部</option></select>
+      <input type="search" id="find" placeholder="搜索书名、作者、分组">
+      <select id="status" aria-label="状态"><option value="">所有状态</option><option>在读</option><option>想读</option><option>已读</option><option>搁置</option></select>
+      <select id="order" aria-label="排序"><option>自定义</option><option>书名</option><option>最近阅读</option></select>
+      <span id="book-count"></span>
+    </nav>
+    <input id="book-file" type="file" accept=".epub,.txt" hidden>
+    <div id="upload-status" role="status"></div>
+    <div id="bookshelf" aria-live="polite"></div>
+    <div id="empty-shelf" hidden>这里还没有书</div>
+    <dialog id="arrange"></dialog>
   </main>
 
   <template id="book-card-template">
@@ -74,12 +52,12 @@
           <span></span>
         </div>
         <p class="book-progress"></p>
-        <div class="book-card-actions">
+        <details><summary aria-label="书籍管理">•••</summary><div class="book-card-actions"><button class="organize text-button">归属 · 分组 · 便签</button>
           <a class="continue-link" href="#">翻开这本书 <span aria-hidden="true">→</span></a>
           <button class="edit-book-button text-button" type="button">编辑信息</button>
           <button class="text-index-button text-button" type="button" hidden></button>
           <button class="delete-book-button text-button" type="button">删除书籍</button>
-        </div>
+        </div></details>
       </div>
     </article>
   </template>

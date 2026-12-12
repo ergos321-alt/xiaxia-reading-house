@@ -1,0 +1,124 @@
+#paper-dialog,
+#marginalia {
+  color: #463a32;
+  background: #faf3e6;
+  border: none;
+  padding: 18px;
+  border-radius: 14px;
+  box-shadow: 0 8px 34px #19151038;
+}
+#paper-dialog {
+  max-height: 82dvh;
+  width: min(375px, 95vw);
+}
+#paper-dialog label {
+  display: flex;
+  justify-content: space-between;
+  margin: 8px auto;
+  align-items: center;
+}
+#paper-dialog :is(button, input, select),
+#discussion button,
+#marginalia button {
+  max-width: 64%;
+  border: 0;
+  border-radius: 10px;
+  padding: 6px;
+  background: #eee0cd;
+  color: #453a2f;
+  accent-color: #556852;
+  margin: 3px;
+}
+#marginalia {
+  position: fixed;
+  right: 1vw;
+  top: 15vh;
+  width: 268px;
+  max-height: 70vh;
+  overflow: auto;
+  z-index: 50;
+  font-size: 14px;
+}
+#marginalia details {
+  padding: 0.6em;
+  border-top: 1px solid #99765844;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 650px) {
+  #marginalia {
+    top: auto;
+    bottom: 4vh;
+    width: 96%;
+    max-height: 40vh;
+  }
+  .selection-menu {
+    max-width: 98vw;
+  }
+  .selection-menu button {
+    font-size: 13px;
+    padding: 6px;
+    white-space: nowrap;
+  }
+}
+.immersive .reader-toolbar {
+  visibility: hidden;
+}
+#discussion p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#fold {
+  pointer-events: none;
+  position: fixed;
+  left: 0;
+  inset-block: 0;
+  width: 24vw;
+  visibility: hidden;
+  background: linear-gradient(
+    90deg,
+    #6b52322b,
+    #dfccac 10%,
+    #fff7df 43%,
+    #f2e6cb 76%,
+    #a98f69
+  );
+  clip-path: polygon(
+    94% 0,
+    100% 0,
+    80% 65%,
+    43% 100%,
+    0 100%,
+    28% 78%,
+    60% 43%
+  );
+  filter: drop-shadow(8px 6px 12px #533f2c66);
+}
+.curl #fold {
+  visibility: visible;
+  view-transition-name: fold;
+  transform: translateX(-100vw);
+}
+.curl::view-transition-old(root),
+.curl::view-transition-new(root),
+.curl::view-transition-group(fold),
+.curl::view-transition-new(fold) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+.curl::view-transition-old(root) {
+  z-index: 2;
+  clip-path: var(--cut);
+  filter: drop-shadow(9px 0 12px #23160688);
+}
+.curl::view-transition-old(fold) {
+  display: none;
+}
+.curl::view-transition-group(fold) {
+  transform-origin: left center;
+  transform: var(--bend);
+  z-index: 5;
+  filter: drop-shadow(-6px 5px 12px #37201473);
+}
+.curl::view-transition-group(root) {
+  animation-duration: 8s;
+}

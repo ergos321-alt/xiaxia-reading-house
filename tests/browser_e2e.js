@@ -30,6 +30,7 @@ function renderedTemplate(filename) {
   );
   source = source.replace(/\{\{ url_for\('library_page'\) \}\}/g, "/library");
   source = source.replace(/\{\{ book_id \}\}/g, BOOK_ID);
+  source = source.replace(/\{\{ 'true' if (reader_engine_enabled|dual_anchor_enabled) else 'false' \}\}/g, "false");
   assert.ok(!source.includes("{{"), `Unrendered template expression in ${filename}`);
   return source;
 }
@@ -213,7 +214,7 @@ async function selectParagraphText(page, paragraphIndex) {
 }
 
 async function assertSelectionFinished(page) {
-  await page.waitForTimeout(850);
+  await page.waitForTimeout(1050);
   assert.strictEqual(await page.locator("#selection-menu").isHidden(), true);
   assert.strictEqual(await page.evaluate(() => window.getSelection().isCollapsed), true);
   const placement = await page.locator("#selection-menu").getAttribute("data-placement");

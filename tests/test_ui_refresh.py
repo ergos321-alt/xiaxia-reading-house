@@ -27,22 +27,12 @@ def make_web_client():
     return client
 
 
-def test_library_has_shared_reading_note_and_soft_upload_entry():
-    template = (ROOT / "templates/library.html").read_text(encoding="utf-8")
-    source = (ROOT / "static/js/library.js").read_text(encoding="utf-8")
-
-    for element_id in (
-        "shared-reading-note",
-        "shared-reading-book",
-        "shared-reading-chapter",
-        "shared-reading-progress",
-    ):
-        assert f'id="{element_id}"' in template
-    assert "最近一起读到这里" in template
-    assert "把一本书带回家" in template
-    assert "progress_chapter_id" in source
-    assert "firstBookCharacter" in source
-    assert 'api("/api/books")' in source
+def test_library_has_compact_shelves_and_upload():
+    template=(ROOT/"templates/library.html").read_text(encoding="utf8")
+    for key in ("book-file","shelves","status","order","find","arrange"):
+        assert f'id="{key}"' in template
+    assert "最近一起读到这里" not in template
+    assert "把一本书带回家" not in template
 
 
 def test_two_ink_system_and_collapsed_xiaxia_traces_are_present():
@@ -111,7 +101,7 @@ def test_ui_refresh_does_not_add_framework_or_change_action_files():
         path.read_text(encoding="utf-8")
         for folder in (ROOT / "templates", ROOT / "static")
         for path in folder.rglob("*")
-        if path.is_file()
+        if path.is_file() and path.suffix.lower() != ".png"
     )
     assert "react" not in templates_and_static.lower()
     assert "vue" not in templates_and_static.lower()
@@ -122,12 +112,12 @@ def test_ui_refresh_does_not_add_framework_or_change_action_files():
 def test_refreshed_pages_and_static_assets_render_for_private_web_session():
     client = make_web_client()
     pages = {
-        "/library": b'shared-reading-note',
+        "/library": b'shelves',
         f"/reader/{BOOK_ID}": b'reader-menu-button',
         f"/reader/{BOOK_ID}/annotations": b'annotation-overview-list',
         "/annotations/manage": b'management-filters',
         "/static/css/style.css": b'--xiaxia-ink',
-        "/static/js/library.js": b'renderSharedReadingNote',
+        "/static/js/library.js": b'ai_coverage',
         "/static/js/reader.js": "林知夏在这一章停留过".encode(),
     }
     for path, marker in pages.items():

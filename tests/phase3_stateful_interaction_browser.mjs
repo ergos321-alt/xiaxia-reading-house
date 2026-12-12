@@ -141,8 +141,9 @@ const server = createServer(async (request, response) => {
     }
     try {
         const type = extname(path) === '.js' ? 'text/javascript' : 'application/octet-stream'
+        const bytes = readFileSync(path)
         response.writeHead(200, { 'Content-Type': type })
-        response.end(readFileSync(path))
+        response.end(bytes)
     } catch {
         response.writeHead(404).end()
     }
@@ -162,6 +163,8 @@ try {
     await page.goto(`${baseURL}/?selection_debug=1`)
     await page.waitForFunction(() => globalThis.__readingHouseSelectionDebug?.adapter?.view)
 
+    await page.waitForFunction(() => globalThis.__readingHouseSelectionDebug.adapter.view.lastLocation)
+    await page.waitForTimeout(1100)
     const selectText = async target => page.evaluate(async expected => {
         const debug = globalThis.__readingHouseSelectionDebug
         const doc = debug.adapter.view.renderer.getContents()[0].doc
@@ -213,6 +216,7 @@ try {
     }, textShort)
 
     // Sequence A/D: modal focus replaces live DOM selection, frozen snapshot survives.
+    if(!touchResult.selected) throw Error(JSON.stringify({selected,pageErrors,touchResult}))
     await page.click('#note-selection')
     await page.fill('#note-text', '关于君子好逑的想法')
     const frozen = await page.evaluate(() => globalThis.__readingHouseSelectionDebug.getState())
@@ -248,6 +252,7 @@ try {
     await selectText(textShort)
     await page.evaluate(() => globalThis.__readingHouseSelectionDebug.adapter.clearBrowserSelection())
     await selectText(textA)
+    if(!touchResult.selected) throw Error(JSON.stringify({selected,pageErrors,touchResult}))
     await page.click('#note-selection')
     await page.fill('#note-text', '第二条')
     await page.click('#save-note')

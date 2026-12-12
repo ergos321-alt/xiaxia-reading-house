@@ -30,6 +30,7 @@
     list.setAttribute("aria-busy", "true");
     try {
       const data = await api(`/api/books/${bookId}/annotations?filter=${encodeURIComponent(filter)}`);
+      if(JSON.parse(localStorage.getItem('study-paper')||'{}').spoilers==='开启'){data.xiaxia_thoughts=[];for(const a of data.annotations||[])a.xiaxia_response=null}
       render(data.annotations || [], data.xiaxia_thoughts || []);
       for (const button of filters.querySelectorAll("button")) {
         button.classList.toggle("active", button.dataset.filter === filter);

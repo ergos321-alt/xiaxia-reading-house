@@ -68,6 +68,7 @@
     document.title = `${data.book.title} · 读完以后`;
     renderCompletion(data.completion, data.stamp, data.memory_state);
     renderReflections(data.reflections);
+    if(JSON.parse(localStorage.getItem('study-paper')||'{}').spoilers==='开启')data.shared_stops={preview:[],count:0};
     renderStops(data.shared_stops.preview || [], true);
     state.stopPageCount = Math.max(1, Math.ceil((data.shared_stops.count || 0) / 20));
     loadMoreStops.hidden = state.stopPageCount <= 1;

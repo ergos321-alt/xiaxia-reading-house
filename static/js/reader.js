@@ -130,6 +130,7 @@
       const { book } = await api(`/api/books/${bookId}`);
       state.book = book;
       state.chapters = book.chapters || [];
+      if(window.roundQuery)book.progress=await window.roundProgress("progress");
       state.progress = book.progress;
       if (!localStorage.getItem("xiaxia-reader-mode") && book.progress?.position?.display_mode) {
         state.mode = book.progress.position.display_mode === "paginated" ? "paginated" : "scroll";
@@ -168,6 +169,8 @@
         api(`/api/books/${bookId}/chapters/${chapter.id}`),
         api(`/api/books/${bookId}/chapters/${chapter.id}/annotations`),
       ]);
+      window.sight={chapter_id:chapter.id,block_id:restorePosition?.block_id};
+      await window.traceView?.(annotationResult,chapter);
       state.pristineHtml = chapterResult.chapter.content_html;
       state.annotations = annotationResult.annotations || [];
       state.thoughts = annotationResult.xiaxia_thoughts || [];
@@ -180,6 +183,8 @@
       await recalculatePages();
       if (hasTargetForChapter(chapter.id)) {
         jumpToRequestedTarget();
+      } else if(query.get("block") && chapter.id===state.target.chapterId && /^b[0-9]+$/.test(query.get("block"))){
+        jumpToBlock(query.get("block"),true);
       } else if (restorePosition) {
         restoreReadingPosition(restorePosition);
       } else if (state.mode === "scroll") {
@@ -487,7 +492,7 @@
     state.selectionSubmitting = true;
     hideSelectionMenu();
     try {
-      const { annotation } = await api("/api/annotations", {
+      const { annotation } = await api("/api/annotations" + (window.roundQuery||""), {
         method: "POST",
         body: JSON.stringify({ ...selectionSnapshot, comment }),
       });
@@ -546,6 +551,7 @@
   function openAnnotation(annotationId) {
     const annotation = state.annotations.find((item) => item.id === annotationId);
     if (!annotation) return;
+    window.thread?.(annotation);
     state.openRecord = { kind: "user", id: annotationId };
     document.querySelector("#annotation-kind").textContent = "我的划线 / 批注";
     document.querySelector("#annotation-quote").textContent = annotation.selected_text;
@@ -566,6 +572,7 @@
   function openThought(thoughtId) {
     const thought = state.thoughts.find((item) => item.id === thoughtId);
     if (!thought) return;
+    window.thread?.(thought);
     state.openRecord = { kind: "xiaxia", id: thoughtId };
     document.querySelector("#annotation-kind").textContent = "林知夏的独立想法";
     document.querySelector("#annotation-quote").textContent = thought.selected_text || "（本章）";
@@ -573,11 +580,11 @@
     document.querySelector("#xiaxia-reply-section").hidden = true;
     document.querySelector("#xiaxia-thought-section").hidden = false;
     document.querySelector("#annotation-xiaxia-thought").textContent = thought.content;
-    thoughtReplySection.hidden = false;
+    thoughtReplySection.hidden = !!thought.studyHighlight;
     thoughtReplyText.textContent = thought.user_response || "（我还没有回复）";
     thoughtReplyButton.textContent = thought.user_response ? "编辑我的回复" : "回复林知夏";
     thoughtReplyDelete.hidden = !thought.user_response;
-    thoughtActions.hidden = false;
+    thoughtActions.hidden = !!thought.studyHighlight;
     annotationActions.hidden = true;
     closeTraceActions();
     if (!annotationDialog.open) annotationDialog.showModal();
@@ -751,7 +758,7 @@
     if (state.mode !== "paginated") return;
     state.pageIndex = utils.clamp(index, 0, state.pageCount - 1);
     const left = state.pageIndex * (content.clientWidth + pageGap());
-    if (behavior === "auto") content.scrollLeft = left;
+    if (behavior === "auto" || document.documentElement.classList.contains("curl")) content.scrollTo({left,behavior:"instant"});
     else content.scrollTo({ left, top: 0, behavior });
     updatePageControls();
     if (announce) showPageStatus();
@@ -948,7 +955,8 @@
       : utils.clamp(window.scrollY / Math.max(1, document.documentElement.scrollHeight - window.innerHeight), 0, 1);
     const blocks = [...content.querySelectorAll("[data-block-id]")];
     const block = forceComplete ? blocks[blocks.length - 1] : firstVisibleBlock();
-    const percentage = utils.clamp(((state.currentIndex + fraction) / state.chapters.length) * 100, 0, 100);
+    const percentage=weightedPosition(fraction,forceComplete);
+    window.sight={chapter_id:state.chapters[state.currentIndex].id,block_id:block?.dataset.blockId};
     const payload = {
       chapter_id: state.chapters[state.currentIndex].id,
       chapter_index: state.currentIndex,
@@ -963,7 +971,7 @@
       percentage,
     };
     try {
-      await api(`/api/books/${bookId}/progress`, { method: "PUT", body: JSON.stringify(payload), keepalive });
+      await api(`/api/books/${bookId}/progress` + (window.roundQuery||""), { method: "PUT", body: JSON.stringify(payload), keepalive });
     } catch (error) {
       if (forceComplete) throw error;
       // Autosave retries on the next scroll, page turn, or visibility event.
@@ -971,6 +979,7 @@
   }
 
   async function openAfterReading() {
+    if(window.roundQuery){await saveProgress(true);return window.roundPanel(state.chapters[state.currentIndex].id)}
     if (!finishBookButton || finishBookButton.disabled) return;
     finishBookButton.disabled = true;
     finishBookButton.textContent = "正在合上这本书…";
@@ -994,12 +1003,20 @@
     return blocks.find((block) => [...block.getClientRects()].some((rect) => rect.right > visible.left + 1 && rect.left < visible.right - 1 && rect.bottom > visible.top && rect.top < visible.bottom)) || null;
   }
 
+  function weightedPosition(fraction,forceComplete=false) {
+    const weights=state.chapters.map(c=>Math.max(0,Number(c.word_count)||0));
+    const total=weights.reduce((a,b)=>a+b,0);
+    if(!total)return forceComplete?100:0;
+    const before=weights.slice(0,state.currentIndex).reduce((a,b)=>a+b,0);
+    return utils.clamp(100*(before+weights[state.currentIndex]*fraction)/total,0,100);
+  }
+
   function updateProgressIndicator() {
     if (!state.chapters.length) return;
     const fraction = state.mode === "paginated"
       ? (state.pageCount > 1 ? state.pageIndex / (state.pageCount - 1) : 0)
       : utils.clamp(window.scrollY / Math.max(1, document.documentElement.scrollHeight - window.innerHeight), 0, 1);
-    const percentage = ((state.currentIndex + fraction) / state.chapters.length) * 100;
+    const percentage = weightedPosition(fraction);
     progressBar.style.width = `${utils.clamp(percentage, 0, 100)}%`;
   }
 
@@ -1021,6 +1038,7 @@
     const chapter = state.chapters[state.currentIndex];
     try {
       const data = await api(`/api/books/${bookId}/chapters/${chapter.id}/annotations`);
+      await window.traceView?.(data,chapter);
       const annotations = data.annotations || [];
       const thoughts = data.xiaxia_thoughts || [];
       const signature = utils.syncSignature(annotations, thoughts);
@@ -1184,6 +1202,7 @@
     if (mark.dataset.annotationId) openAnnotation(mark.dataset.annotationId);
     else if (mark.dataset.thoughtId) openThought(mark.dataset.thoughtId);
   });
+  document.querySelector("#excerpt-selection")?.addEventListener("click",()=>state.savedSelection&&window.studio(structuredClone(state.savedSelection),bookId));
   document.querySelector("#highlight-selection").addEventListener("click", () => saveAnnotation(""));
   document.querySelector("#note-selection").addEventListener("click", openNewNoteDialog);
   noteForm.addEventListener("submit", async (event) => {
@@ -1283,5 +1302,9 @@
   window.addEventListener("pagehide", () => saveProgress(true));
 
   hideSelectionMenu();
+  window.openMark=r=>r.content||r.studyHighlight?openThought(r.id):openAnnotation(r.id);
+  window.turnPaper=dir=>turnPage(dir>0?"next":"previous");
+  window.flushRound=()=>saveProgress(true);
+  window.currentChapter=()=>state.chapters[state.currentIndex]?.id;
   initialize();
 })();

@@ -7,7 +7,7 @@
   <title>共读小屋 · 阅读</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/reader-engine.css') }}">
-</head>
+<link rel="stylesheet" href="/static/css/studio.css"><script src="/static/js/studio.js" defer></script><link rel="stylesheet" href="/static/css/paper.css"><script defer src="/static/js/paper.js"></script></head>
 <body class="reader-page"
       data-book-id="{{ book_id }}"
       data-reader-engine="pending"
@@ -23,6 +23,7 @@
     <button id="reader-menu-button" class="icon-button reader-more-button" type="button" aria-label="打开阅读菜单" aria-expanded="false">···</button>
     <div id="reader-menu" class="reader-menu" hidden>
       <p class="reader-menu-title">书页旁的工具</p>
+      <button id="paper-open" class="reader-menu-item">纸张 · 翻页 · 笔迹</button>
       <button id="toc-button" class="reader-menu-item" type="button" aria-label="打开目录" aria-expanded="false">章节目录</button>
       <button id="reading-mode" class="reader-menu-item" type="button" aria-label="切换分页或滚动模式">切换为分页阅读</button>
       <a id="annotations-overview-link" class="reader-menu-item" href="{{ url_for('annotations_overview_page', book_id=book_id) }}" aria-label="划线与批注总览">书页痕迹</a>
@@ -71,6 +72,7 @@
   <div id="selection-menu" class="selection-menu" role="toolbar" aria-label="选中文字后的操作" hidden>
     <span class="selection-pencil" aria-hidden="true">✎</span>
     <button id="highlight-selection" type="button">只划线</button>
+    <button id="excerpt-selection" type="button">制作书摘</button>
     <button id="note-selection" type="button">留一句</button>
   </div>
 
@@ -99,7 +101,7 @@
           <button class="icon-button" value="close" aria-label="收起批注纸">×</button>
         </div>
       </div>
-      <blockquote id="annotation-quote"></blockquote>
+      <blockquote id="annotation-quote"></blockquote><div id="discussion"></div>
       <div id="trace-record-choices" class="trace-record-choices" hidden></div>
       <section id="user-note-section">
         <h3>🐶 张超</h3>
@@ -141,6 +143,7 @@
     </div>
   </dialog>
 
+  <aside id="marginalia" hidden></aside><dialog id="paper-dialog"></dialog>
   <div id="reader-toast" class="toast" role="status" aria-live="polite" hidden></div>
   <!-- Legacy fallback remains static/js/reader.js; the loader only selects an engine. -->
   <script type="module" src="{{ url_for('static', filename='js/reader-engine-loader.js') }}"></script>

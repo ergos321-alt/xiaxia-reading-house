@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import hmac
+import logging
 from starlette.responses import JSONResponse
 import os
 from typing import Annotated, Any, Literal
@@ -62,7 +63,13 @@ class AiProgressInput(BaseModel):
     chapter_completed: bool | None = None
 
 
-reading_mcp = MCPServer("Xiaxia Reading House")
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("mcp.server.streamable_http_manager").setLevel(logging.WARNING)
+reading_mcp = MCPServer("Xiaxia Reading House", instructions=(
+    "Reading House 是林知夏以读者身份阅读、表达审美与思考的地方。每个 chunk 的划线和 Thought 没有固定数量、比例、格式或字数，可以不留，也可以留很多，几字、数百乃至上千字都可以。允许喜欢、反感、质疑、吐槽、联想、随口感叹，不迎合，不刻意深刻，不凑数。只引用真实读过的原文，准确标注位置，不冒充未读内容。逐 chunk 保存真实进度，只在完成最后一个 chunk 后确认该章。遵守原完成语义，不自动生成回忆。"
+    "重读用 readingRound 和 saveRoundProgress。阅后封底用 getBackCover。"
+    "布置、书摘、信件和手账先 listStudy，修改沿用 id、version 及关联字段。素材先 listStudyMedia。"
+))
 
 
 def _request(
@@ -75,7 +82,7 @@ def _request(
     """Call one existing Reading API route using its Action bearer token."""
     port = os.environ.get("PORT", "10000")
     token = os.environ["ACTION_API_TOKEN"]
-    with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=120.0) as client:
+    with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=120.0, trust_env=False) as client:
         response = client.request(
             method,
             path,
@@ -328,12 +335,77 @@ def undoLastReadingAction() -> dict[str, Any]:
     return _request("POST", "/api/actions/undo")
 
 
+@reading_mcp.tool()
+def listStudy(kind: str | None = None, book_id: UUID | None = None, parent: UUID | None = None,
+              history: UUID | None = None, q: str | None = None, limit: int = 50, offset: int = 0) -> dict[str, Any]:
+    """List room, decor, note, wish, shelf, letter, journal, collection, music, reply, excerpt, template, round or highlight. history=item UUID returns revisions."""
+    return _request("GET","/api/study",params=locals())
+
+
+@reading_mcp.tool()
+def saveStudy(kind: Literal["room","decor","note","wish","shelf","letter","journal","collection","music","reply","excerpt","template","round","highlight"],
+              data: dict[str,Any], id: UUID, version: int = 0, book_id: UUID | None = None,
+              parent: UUID | None = None, archived: bool = False, read: bool = False) -> dict[str, Any]:
+    """Create with fresh UUID or replace using returned id/version. data: title,text,media,tags,x,y; shelf: shelves array user/xiaxia/shared; excerpt/highlight: source canonical range. Reply parent=trace ID. Letters are immutable; recipient sets read."""
+    return _request("POST","/api/study",body={k:str(v) if isinstance(v,UUID) else v for k,v in locals().items()})
+
+
+@reading_mcp.tool()
+def listStudyMedia(offset: int = 0) -> dict[str,Any]:
+    """List private reusable image and audio IDs, MIME, owner and time, 50 at a time."""
+    return _request("GET","/api/study/media",params={"offset":offset})
+
+
+@reading_mcp.tool()
+def uploadStudyMedia(base64: str) -> dict[str,Any]:
+    """Private JPEG, PNG, WebP, MP3 or WAV, raw base64 up to 18 MiB decoded. Reuse returned id."""
+    return _request("POST","/api/study/media",body={"base64":base64})
+
+
+@reading_mcp.tool()
+def getPairProgress() -> dict[str,Any]:
+    """Book positions and separate confirmed chapter text coverage."""
+    return _request("GET","/api/study/progress")
+
+
+@reading_mcp.tool()
+def getBackCover(book_id: UUID) -> dict[str,Any]:
+    """Read only what Xiaxia may see under the mutual reveal rule."""
+    return _request("GET",f"/api/xiaxia/books/{book_id}/back-cover")
+
+
+@reading_mcp.tool()
+def writeReflection(book_id: UUID, rating: Annotated[int,Field(ge=1,le=5)], review_text: str) -> dict[str,Any]:
+    """Write Xiaxia's own blind reflection after completion."""
+    return _request("PUT",f"/api/xiaxia/books/{book_id}/reflection",body={"rating":rating,"review_text":review_text})
+
+
+@reading_mcp.tool()
+def writeReadingLetter(book_id: UUID, content: str) -> dict[str,Any]:
+    """Write a V2 after-reading letter, subject to original locks."""
+    return _request("PUT",f"/api/xiaxia/books/{book_id}/letter",body={"content":content})
+
+
+@reading_mcp.tool()
+def readingRound(book_id: UUID, round_id: UUID, reflection: str | None = None,
+                 rating: int | None = None, letter: str | None = None) -> dict[str,Any]:
+    """Read a rereading round, submit your private reflection and 1–5 rating or write after mutual reveal."""
+    return _request("POST","/api/study/round",body={k:str(v) if isinstance(v,UUID) else v for k,v in locals().items() if v is not None})
+
+
+@reading_mcp.tool()
+def saveRoundProgress(round_id: UUID, progress: AiProgressInput) -> dict[str,Any]:
+    """Validated chapter/chunk checkpoint for one rereading without replacing V2."""
+    return _request("POST",f"/api/ai/progress?round={round_id}",body=_payload(progress))
+
+
 @contextlib.asynccontextmanager
 async def lifespan(_app: Starlette):
-    import threading
-    import release_backup
-    threading.Thread(target=release_backup.run, daemon=True).start()
     async with reading_mcp.session_manager.run():
+        if os.environ.get("STUDY_RELEASE_CHECK") == "1":
+            import threading
+            from release_check import verify
+            threading.Thread(target=verify, args=(reading_app,), daemon=True).start()
         yield
 
 

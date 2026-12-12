@@ -1,0 +1,74 @@
+"""Opt-in read-only deployment check. Only stage names reach logs."""
+import io
+import os
+import time
+import json
+import httpx
+from PIL import Image
+
+
+def verify(application):
+    stage = "session"
+    try:
+        time.sleep(3)
+        web = application.test_client()
+        base = "https://localhost"
+        login = web.post("/login", base_url=base,
+                         data={"password": application.config["PRIVATE_ACCESS_PASSWORD"]})
+        if login.status_code != 302 or login.location != "/study":
+            raise RuntimeError()
+
+        def get(path):
+            res = web.get(path, base_url=base)
+            if res.status_code != 200:
+                raise RuntimeError()
+            return res
+
+        stage = "web"
+        for path in ["/study", "/library", "/api/study", "/api/study/progress"]:
+            get(path)
+        stage = "art"
+        for name in ["room.png", "lake.png", "vase.svg"]:
+            raw = get("/study/art/"+name).data
+            if name.endswith(".png"):
+                with Image.open(io.BytesIO(raw)) as image:
+                    image.load()
+        print("Study check: web and art passed", flush=True)
+        stage = "covers"
+        books = get("/api/books").get_json()["books"]
+        for book in books:
+            url = book.get("cover_url")
+            if url:
+                if not url.startswith("/api/books/"):
+                    raise RuntimeError()
+                with Image.open(io.BytesIO(get(url).data)) as image:
+                    image.load()
+        print("Study check: native covers passed", flush=True)
+        stage = "mcp"
+        with httpx.Client(base_url="http://127.0.0.1:"+str(int(os.environ["PORT"])),
+                          trust_env=False, timeout=30, headers={
+                              "Authorization": "Bearer "+os.environ["ACTION_API_TOKEN"],
+                              "Accept": "application/json, text/event-stream"}) as client:
+            def call(method, params):
+                req = dict(jsonrpc="2.0",method=method,params=params)
+                if method != "notifications/initialized":
+                    req["id"] = method
+                r = client.post("/mcp", json=req)
+                r.raise_for_status()
+                if "mcp-session-id" in r.headers:
+                    client.headers["mcp-session-id"] = r.headers["mcp-session-id"]
+                if "id" in req:
+                    return json.loads(next((line[6:] for line in r.text.splitlines()
+                                           if line.startswith("data: ")),r.text))["result"]
+            call("initialize",dict(protocolVersion="2025-06-18",capabilities={},
+                                  clientInfo=dict(name="release-check",version="1")))
+            call("notifications/initialized",{})
+            tools = call("tools/list",{})["tools"]
+            if len(tools) != 29:
+                raise RuntimeError()
+            result = call("tools/call",dict(name="listStudy",arguments={"limit":1}))
+            if result.get("isError") or "items" not in json.loads(result["content"][0]["text"]):
+                raise RuntimeError()
+        print("Study check: MCP 29 and listStudy passed", flush=True)
+    except Exception as exc:
+        print("Study check failed",stage,type(exc).__name__,flush=True)

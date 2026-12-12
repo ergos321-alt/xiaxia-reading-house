@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>共读小屋</title>
+    <link rel="stylesheet" href="/static/css/study.css" />
+    <link rel="stylesheet" href="/static/css/studio.css" />
+    <script src="/static/js/studio.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <div id="stage">
+        <div id="lake"></div>
+        <div id="shade"></div>
+        <div id="things"></div>
+      </div>
+    </main>
+    <header>
+      <strong>共读小屋 <small>READING HOUSE</small></strong
+      ><button data-go="room">⚙　布置</button><button id="full">⛶</button>
+    </header>
+    <nav>
+      <button data-go="library">书架</button
+      ><button data-go="collection">收藏</button
+      ><button data-go="journal">手账</button
+      ><button data-go="letter">信箱</button><button data-go="menu">•••</button>
+    </nav>
+    <iframe id="inside" title="书与书页" hidden></iframe
+    ><button id="disc" data-go="music">♫</button>
+    <dialog id="panel">
+      <button class="close" aria-label="关闭">×</button>
+      <div id="player" hidden>
+        <div class="song">
+          <i aria-hidden="true"></i><strong>选择唱片</strong>
+        </div>
+        <audio controls preload="metadata"></audio>
+        <div>
+          <button id="prev">◀</button><button id="next">▶</button
+          ><button id="loop">循环</button><button id="mix">随机</button>
+        </div>
+      </div>
+      <section></section>
+    </dialog>
+    <dialog id="editor">
+      <button class="close" aria-label="关闭">×</button>
+      <section></section>
+    </dialog>
+    <output role="alert"></output>
+    <script src="/static/js/study.js" defer></script>
+  </body>
+</html>

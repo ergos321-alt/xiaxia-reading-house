@@ -977,6 +977,26 @@ def _find_cover_path(
             item = manifest.get(str(meta.get("content") or ""))
             if item and item.media_type.startswith(IMAGE_MEDIA_PREFIX):
                 return item.href
+    # Cover declarations can name XHTML containing either img or SVG image.
+    declared = {str(tag.get("content") or "") for tag in package.find_all("meta")
+                if str(tag.get("name")).lower()=="cover"}
+    for wrapper in manifest.values():
+        if not ("cover-image" in wrapper.properties or wrapper.item_id in declared or
+                PurePosixPath(wrapper.href).stem.lower() in ("cover","titlepage")):
+            continue
+        if "html" not in wrapper.media_type:
+            continue
+        try:
+            doc = _parse_markup(_read_archive_entry(archive,names,wrapper.archive_path),xml=False)
+            node = doc.find(["img","image"])
+            src = node and (node.get("src") or node.get("xlink:href") or node.get("href"))
+            if src:
+                path = _resolve_internal_href(wrapper.href, str(src))
+                for asset in manifest.values():
+                    if _href_key(asset.href)==_href_key(path) and asset.media_type.startswith("image/"):
+                        return asset.href
+        except Exception:
+            warnings.append("broken_cover_wrapper")
     guide = package.find(
         lambda tag: isinstance(tag, Tag) and _local_name(tag.name) == "guide"
     )

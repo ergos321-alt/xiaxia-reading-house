@@ -76,6 +76,9 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     database.init_app(app)
     storage.init_app(app)
+    from study import bp as study_bp
+    import rounds  # register round endpoints before attaching the blueprint
+    app.register_blueprint(study_bp)
     app.register_blueprint(reading_bp)
     app.register_blueprint(annotations_bp)
     app.register_blueprint(management_bp)
@@ -124,7 +127,7 @@ def create_app(test_config: dict | None = None) -> Flask:
             if hmac.compare_digest(supplied.encode(), expected.encode()):
                 session.clear()
                 session["private_access"] = True
-                return redirect(_safe_next_url(next_url) or url_for("library_page"))
+                return redirect(_safe_next_url(next_url) or url_for("study.page"))
             error = "密码不正确"
         return render_template("login.html", error=error, next_url=next_url)
 
@@ -179,7 +182,7 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     @app.get("/")
     def index():
-        return redirect(url_for("library_page"))
+        return redirect(url_for("study.page"))
 
     @app.get("/library")
     @web_required

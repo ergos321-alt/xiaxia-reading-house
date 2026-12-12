@@ -7,7 +7,10 @@ import hashlib
 import json
 import logging
 import os
-import resource
+try:
+    import resource
+except ImportError:
+    resource = None
 import tempfile
 import threading
 import time
@@ -758,6 +761,9 @@ def save_publication_progress(book_id: UUID):
             return jsonify({"error": "invalid_publication_locator"}), 400
     if not sanitized["cfi"] and not sanitized["href"]:
         return jsonify({"error": "invalid_publication_locator"}), 400
+    if "round" in request.args:
+        from rounds import checkpoint
+        return checkpoint(book_id,"user",dict(locator=sanitized,progression=progression),"publication")
     row = db.execute(
         """
         insert into publication_reading_progress (
@@ -947,7 +953,8 @@ def get_asset(book_id: UUID, asset_path: str):
     response = Response(binary, mimetype=asset["media_type"])
     response.headers["Cache-Control"] = "private, max-age=86400"
     response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["Content-Length"] = str(asset["byte_size"])
+    response.headers["Content-Security-Policy"] = "sandbox; default-src 'none'; style-src 'unsafe-inline'"
+    response.headers["Content-Length"] = str(len(binary))
     return response
 
 
@@ -987,6 +994,9 @@ def save_progress(book_id: UUID):
         }
     except (TypeError, ValueError):
         return jsonify({"error": "invalid_progress_position"}), 400
+    if "round" in request.args:
+        from rounds import checkpoint
+        return checkpoint(book_id,"user",dict(chapter_id=str(chapter_id),chapter_index=chapter_index,position=sanitized_position,percentage=percentage))
     row = db.execute(
         """
         insert into reading_progress (
@@ -1432,6 +1442,9 @@ def save_ai_progress():
                 return jsonify({"error": "last_block_not_in_chunk"}), 400
     elif supplied_chunk_id:
         return jsonify({"error": "chunk_checkpoint_required"}), 400
+    if "round" in request.args:
+        from rounds import checkpoint
+        return checkpoint(book_id,"xiaxia",dict(chapter_id=str(chapter_id),chunk_index=chunk_index,last_block_id=last_block_id,chunk_id=resolved_chunk_id),chapter=chapter_id if chapter_completed else None)
     state = db.execute(
         """
         insert into ai_reading_state (
@@ -1847,7 +1860,7 @@ def _release_unused_heap() -> None:
         trim = getattr(ctypes.CDLL(None), "malloc_trim", None)
         if trim is not None:
             trim(0)
-    except (AttributeError, OSError):
+    except (AttributeError, OSError, TypeError):
         return
 
 
@@ -1868,7 +1881,7 @@ def _peak_rss_mb() -> float:
                     return int(line.split()[1]) / 1024
     except (OSError, ValueError, IndexError):
         pass
-    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+    return (resource.getrusage(resource.RUSAGE_SELF).ru_maxrss if resource else 0) / 1024
 
 
 class _ImportMemoryProbe:
@@ -1893,6 +1906,7 @@ def _duration(started_at: float) -> float:
 
 
 def _log_import(event: str, **fields: Any) -> None:
+    fields.pop("filename", None)
     payload = {"event": f"book_import_{event}", **fields}
     logger.info("book_import %s", json.dumps(payload, ensure_ascii=False, default=str))
 

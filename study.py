@@ -1,0 +1,521 @@
+"""Authenticated study services. Append-only revisions, browser and MCP share identity rules."""
+
+import base64
+import hashlib
+import io
+import json
+from functools import lru_cache
+from pathlib import Path
+from uuid import UUID, uuid4, uuid5, NAMESPACE_URL
+
+from flask import (
+    send_from_directory,
+    Blueprint,
+    request,
+    jsonify,
+    send_file,
+    render_template,
+)
+from psycopg.types.json import Jsonb
+from PIL import Image, ImageOps
+import database as db
+import storage
+from annotations import _thought_anchor
+from auth import api_or_session_required, bearer_is_valid, web_required
+from locator_bridge import map_engine_selection, LocatorBridgeError
+
+bp = Blueprint("study", __name__)
+KINDS = (
+    "room",
+    "decor",
+    "note",
+    "wish",
+    "shelf",
+    "letter",
+    "journal",
+    "collection",
+    "music",
+    "reply",
+    "excerpt",
+    "template",
+    "round",
+    "highlight",
+)
+LATEST = "(select distinct on(id) * from study_versions order by id,version desc) v"
+FIELDS = "id,version,kind,author,editor,book_id,parent,data,archived,created_at"
+
+
+def actor():
+    return "xiaxia" if bearer_is_valid() else "user"
+
+
+def uid(value):
+    return UUID(str(value)) if value else None
+
+
+@lru_cache(maxsize=3)
+def _private_art(name):
+    rows = db.fetch_all(
+        "select payload from reading_private.art where name=%s order by part", (name,)
+    )
+    if not rows:
+        raise LookupError("Missing private scene asset")
+    return b"".join(row["payload"] for row in rows)
+
+
+@bp.get("/study/art/<name>")
+@web_required
+def art(name):
+    if name not in {"lake.png", "room.png", "vase.svg"}:
+        return jsonify(error="missing_art"), 404
+    if (Path(__file__).parent / "study_art" / name).is_file():
+        response = send_from_directory("study_art", name)
+    else:
+        data = _private_art(name)
+        response = send_file(io.BytesIO(data), download_name=name,
+                             etag=hashlib.sha256(data).hexdigest())
+    response.headers["Cache-Control"] = "private, no-cache"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@bp.get("/study")
+@web_required
+def page():
+    return render_template("study.html")
+
+
+@bp.after_request
+def private(response):
+    response.headers["Cache-Control"] = (
+        "private, max-age=3600"
+        if request.endpoint == "study.art"
+        else "private, no-store"
+    )
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@bp.errorhandler(ValueError)
+@bp.errorhandler(TypeError)
+@bp.errorhandler(KeyError)
+def bad(_):
+    return jsonify(error="invalid_study_input"), 400
+
+
+@bp.errorhandler(LocatorBridgeError)
+def invalid_anchor(e):
+    return jsonify(error=e.code), e.status
+
+
+@bp.get("/api/study")
+@api_or_session_required
+def listing():
+    args = request.args
+    limit = min(100, max(1, int(args.get("limit", 50))))
+    offset = max(0, int(args.get("offset", 0)))
+    history = uid(args.get("history"))
+    where, params = [], []
+    if history:
+        where.append("id=%s")
+        params.append(history)
+    for key in ("kind", "book_id", "parent", "id"):
+        if args.get(key):
+            where.append(key + "=%s")
+            params.append(args[key] if key == "kind" else uid(args[key]))
+    if args.get("q"):
+        where.append("data::text ilike %s")
+        params.append("%" + args["q"][:200] + "%")
+    table = "study_versions" if history else LATEST
+    rows = db.fetch_all(
+        f"select {FIELDS} from {table} where "
+        + (" and ".join(where) or "true")
+        + " order by created_at desc,id,version desc limit %s offset %s",
+        (*params, limit + 1, offset),
+    )
+    if (
+        args.get("kind") == "highlight"
+        and not bearer_is_valid()
+        and args.get("engine") == "foliate"
+    ):
+        from locator_bridge import legacy_locator_seed
+
+        for row in rows:
+            try:
+                row["locator_seed"] = legacy_locator_seed(
+                    row["book_id"], row["data"]["source"]
+                )
+            except LocatorBridgeError:
+                pass
+    return jsonify(items=rows[:limit], more=len(rows) > limit, actor=actor())
+
+
+def anchor(book, data):
+    source = data.get("source")
+    if not isinstance(source, dict) or not book:
+        raise ValueError
+    if source.get("engine_locator"):
+        result = map_engine_selection(book, source["engine_locator"])
+    else:
+        chapter = uid(source.get("chapter_id"))
+        row = db.fetch_one(
+            "select content_html from chapters where id=%s and book_id=%s",
+            (chapter, book),
+        )
+        if not row:
+            raise ValueError
+        result = _thought_anchor("range", source, row["content_html"])
+        result["chapter_id"] = chapter
+    data["source"] = json.loads(json.dumps(result, default=str))
+    data["text"] = result["selected_text"]
+
+
+def render_excerpt(book, data):
+    from studio import render
+
+    info = db.fetch_one("select title,author from books where id=%s", (book,))
+    data["title"] = info["title"]
+    style = data.get("style") or {}
+    photo = None
+    if data.get("media"):
+        row = db.fetch_one(
+            "select object_path from study_media where id=%s and mime='image/png'",
+            (uid(data["media"]),),
+        )
+        if not row:
+            raise ValueError
+        photo = storage.download_bytes(row["object_path"])
+    notes = []
+    if style.get("notes"):
+        src = data["source"]
+        for table, field, label, color in (
+            ("annotations", "comment", "张超", "#784f32"),
+            ("xiaxia_thoughts", "content", "知夏", "#425975"),
+        ):
+            rows = db.fetch_all(
+                f"select {field} as content from {table} where book_id=%s and chapter_id=%s and start_block_id=%s and selected_text=%s order by created_at",
+                (book, uid(src["chapter_id"]), src["start_block_id"], data["text"]),
+            )
+            notes.extend((label, r["content"], color) for r in rows if r["content"])
+    try:
+        return render(data["text"], info, style, photo, notes)
+    except (KeyError, ValueError) as exc:
+        raise ValueError from exc
+
+
+@bp.post("/api/study/preview")
+@api_or_session_required
+def preview():
+    data = request.json["data"]
+    book = uid(request.json["book_id"])
+    anchor(book, data)
+    return send_file(io.BytesIO(render_excerpt(book, data)), mimetype="image/png")
+
+
+@bp.post("/api/study")
+@api_or_session_required
+def save():
+    p = request.get_json()
+    kind, data = p.get("kind"), p.get("data")
+    who = actor()
+    if (
+        kind not in KINDS
+        or not isinstance(data, dict)
+        or len(json.dumps(data)) > 1500000
+    ):
+        raise ValueError
+    book, parent = uid(p.get("book_id")), uid(p.get("parent"))
+    key = uid(p.get("id")) or uuid4()
+    if kind in ("room", "shelf"):
+        key = uuid5(
+            NAMESPACE_URL,
+            "reading-house/" + kind + ("/" + str(book) if kind == "shelf" else ""),
+        )
+    expected = int(p.get("version", 0))
+    archived = p.get("archived") is True
+    if kind == "room" and data.get("scene") not in (
+        None,
+        "随时间",
+        "春日破晓",
+        "夏夜萤火",
+        "秋日黄昏",
+        "冬日雪景",
+        "雨夜",
+    ):
+        raise ValueError
+    if any(
+        k in data and (not isinstance(data[k], (int, float)) or not 0 <= data[k] <= 100)
+        for k in ("x", "y", "power")
+    ):
+        raise ValueError
+    if "style" in data and not isinstance(data["style"], dict):
+        raise ValueError
+    if kind in ("shelf", "round") and not book:
+        raise ValueError
+    for name in ("title", "text", "link", "tags", "date", "media", "output"):
+        if data.get(name) is not None and not isinstance(data[name], str):
+            raise ValueError
+    if data.get("link") and not data["link"].startswith("https://"):
+        raise ValueError
+    if "blocks" in data and (
+        not isinstance(data["blocks"], list)
+        or any(not isinstance(block, dict) for block in data["blocks"])
+    ):
+        raise ValueError
+    if kind == "wish" and not str(data.get("title") or "").strip():
+        raise ValueError
+    if kind in ("letter", "reply") and not str(data.get("text") or "").strip():
+        raise ValueError
+    if kind in ("excerpt", "highlight") or data.get("source"):
+        anchor(book, data)
+    if kind == "excerpt":
+        data["output"] = store_media(render_excerpt(book, data))["id"]
+    if kind == "shelf" and (
+        not isinstance(data.get("shelves"), list)
+        or not set(data["shelves"]) <= {"user", "xiaxia", "shared"}
+    ):
+        raise ValueError
+    with db.transaction() as c:
+        c.execute("select pg_advisory_xact_lock(hashtextextended(%s,0))", (str(key),))
+        old = c.execute(
+            "select * from study_versions where id=%s order by version desc limit 1",
+            (key,),
+        ).fetchone()
+        if (
+            old
+            and old["author"] == who
+            and not expected
+            and old["kind"] == kind
+            and old["data"] == data
+            and old["book_id"] == book
+            and old["parent"] == parent
+        ):
+            return jsonify(item=old)
+        if (old["version"] if old else 0) != expected:
+            return jsonify(error="version_conflict", current=old), 409
+        if old and (
+            (old["kind"], old["parent"]) != (kind, parent)
+            or old["book_id"] != book
+            and not (kind == "wish" and not old["book_id"])
+        ):
+            raise ValueError
+        if (
+            book
+            and not c.execute("select 1 from books where id=%s", (book,)).fetchone()
+        ):
+            raise ValueError
+        if kind == "highlight" and who != "xiaxia":
+            return jsonify(error="use_annotation_endpoint"), 403
+        if (
+            kind == "round"
+            and old
+            and (
+                old["author"] != who or data.get("shared") != old["data"].get("shared")
+            )
+        ):
+            return jsonify(error="round_members_locked"), 409
+        if (
+            kind == "reply"
+            and not c.execute(
+                "select 1 from annotations where id=%s and book_id=%s union all select 1 from xiaxia_thoughts where id=%s and book_id=%s union all select 1 from study_versions where id=%s and book_id=%s and kind='highlight'",
+                (parent, book, parent, book, parent, book),
+            ).fetchone()
+        ):
+            raise ValueError
+        if kind == "letter":
+            if (
+                parent
+                and not c.execute(
+                    "select 1 from study_versions where id=%s and kind='letter'",
+                    (parent,),
+                ).fetchone()
+            ):
+                raise ValueError
+            if old:
+                if who == old["author"] or archived or not p.get("read"):
+                    return jsonify(error="immutable_letter"), 403
+                data = dict(old["data"], read=True)
+            else:
+                data = {
+                    "text": str(data["text"]),
+                    "title": str(data.get("title", "")),
+                    "read": False,
+                }
+                archived = False
+        if old and kind in ("reply", "highlight") and old["author"] != who:
+            return jsonify(error="author_only"), 403
+        for field in ("media", "output"):
+            if (
+                data.get(field)
+                and not c.execute(
+                    "select 1 from study_media where id=%s", (uid(data[field]),)
+                ).fetchone()
+            ):
+                raise ValueError
+        row = c.execute(
+            f"""insert into study_versions ({FIELDS})
+            values (%s,%s,%s,%s,%s,%s,%s,%s,%s,now()) returning *""",
+            (
+                key,
+                expected + 1,
+                kind,
+                old["author"] if old else who,
+                who,
+                book,
+                parent,
+                Jsonb(data),
+                archived,
+            ),
+        ).fetchone()
+    return jsonify(item=row)
+
+
+def media_bytes(raw):
+    if not raw or len(raw) > 18 * 1024**2:
+        raise ValueError
+    if raw.startswith((b"ID3", b"\xff\xfb", b"\xff\xf3", b"\xff\xf2")):
+        # Require two consecutive MPEG Layer III frames, not just an ID3 header.
+        start = 0
+        if raw.startswith(b"ID3"):
+            if len(raw) < 10 or any(x > 127 for x in raw[6:10]):
+                raise ValueError
+            start = 10 + sum(x << (7 * (3 - i)) for i, x in enumerate(raw[6:10]))
+        for _ in range(2):
+            if len(raw) < start + 4:
+                raise ValueError
+            a, b, c, _flags = raw[start : start + 4]
+            version = (b >> 3) & 3
+            rate = (c >> 2) & 3
+            index = c >> 4
+            if (
+                a != 255
+                or b & 0xE6 != 0xE2
+                or version == 1
+                or rate == 3
+                or index in (0, 15)
+            ):
+                raise ValueError
+            rates = (
+                [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320]
+                if version == 3
+                else [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160]
+            )
+            hz = [44100, 48000, 32000][rate] // {3: 1, 2: 2, 0: 4}[version]
+            start += (144000 if version == 3 else 72000) * rates[index] // hz + (
+                (c >> 1) & 1
+            )
+        if start > len(raw):
+            raise ValueError
+        return raw, "audio/mpeg"
+    if raw.startswith(b"RIFF") and raw[8:12] == b"WAVE":
+        import wave
+
+        try:
+            with wave.open(io.BytesIO(raw)) as stream:
+                if (
+                    not stream.getnframes()
+                    or stream.getnchannels() > 8
+                    or stream.getframerate() > 384000
+                ):
+                    raise ValueError
+        except (wave.Error, EOFError) as exc:
+            raise ValueError from exc
+        return raw, "audio/wav"
+    try:
+        with Image.open(io.BytesIO(raw), formats=("JPEG", "PNG", "WEBP")) as image:
+            if image.width * image.height > 18000000:
+                raise ValueError
+            image = ImageOps.exif_transpose(image).convert("RGB")
+            out = io.BytesIO()
+            image.save(out, "PNG")
+            if out.tell() > 32 * 1024**2:
+                raise ValueError
+            return out.getvalue(), "image/png"
+    except (OSError, Image.DecompressionBombError) as e:
+        raise ValueError from e
+
+
+def store_media(raw):
+    binary, mime = media_bytes(raw)
+    key = UUID(bytes=hashlib.sha256(binary).digest()[:16])
+    path = f"study/{key}"
+    with db.transaction() as c:
+        inserted = c.execute(
+            """insert into study_media(id,mime,object_path,author)
+             values(%s,%s,%s,%s) on conflict do nothing returning id""",
+            (key, mime, path, actor()),
+        ).fetchone()
+        if inserted:
+            storage.upload_bytes(path, binary, mime)
+    return dict(id=str(key), mime=mime)
+
+
+@bp.get("/api/study/media")
+@api_or_session_required
+def assets():
+    offset = max(0, int(request.args.get("offset", 0)))
+    rows = db.fetch_all(
+        "select id,mime,author,created_at from study_media order by created_at desc,id limit 51 offset %s",
+        (offset,),
+    )
+    return jsonify(items=rows[:50], more=len(rows) > 50)
+
+
+@bp.post("/api/study/media")
+@api_or_session_required
+def upload():
+    raw = (
+        base64.b64decode(request.json.get("base64", ""), validate=True)
+        if request.is_json
+        else request.files["file"].read(18 * 1024**2 + 1)
+    )
+    return jsonify(store_media(raw))
+
+
+@bp.get("/api/study/media/<uuid:key>")
+@api_or_session_required
+def media(key):
+    row = db.fetch_one("select * from study_media where id=%s", (key,))
+    if not row:
+        return jsonify(error="missing_media"), 404
+    try:
+        payload = storage.download_bytes(row["object_path"])
+    except storage.ObjectStorageError:
+        return jsonify(error="private_storage_unavailable"), 502
+    return send_file(
+        io.BytesIO(payload),
+        mimetype=row["mime"],
+        conditional=True,
+    )
+
+
+@bp.get("/api/study/progress")
+@api_or_session_required
+def progress():
+    rows = db.fetch_all("""
+    with weights as (
+      select c.book_id,c.id,c.title,c.chapter_index,
+        sum(length(c.content_text)) over(partition by c.book_id order by c.chapter_index rows between unbounded preceding and 1 preceding) prior,
+        sum(length(c.content_text)) over(partition by c.book_id) total,
+        sum(case when a.chapter_id is not null then length(c.content_text) else 0 end) over(partition by c.book_id) covered
+      from chapters c left join ai_chapter_completions a on a.chapter_id=c.id and a.book_id=c.book_id
+    )
+    select b.id, case when p.updated_at is null or p.updated_at<r.updated_at then u.title end user_chapter, x.title ai_chapter, r.position, s.last_block_id,s.last_chunk_index,
+      case when p.updated_at is not null and (r.updated_at is null or p.updated_at>=r.updated_at)
+        then p.progression*100 else coalesce(u.prior,0)*100.0/nullif(u.total,0) end::float user_position,
+      (coalesce(x.prior,0)*100.0/nullif(x.total,0))::float ai_position,
+      (x.covered*100.0/nullif(x.total,0))::float ai_coverage,
+      m.user_completed_at,m.xiaxia_completed_at, greatest(p.updated_at,case when r.updated_at>b.created_at then r.updated_at end) last_read
+    from books b left join reading_progress r on r.book_id=b.id
+    left join publication_reading_progress p on p.book_id=b.id
+    left join ai_reading_state s on s.book_id=b.id
+    left join weights u on u.id=r.chapter_id left join weights x on x.id=s.last_chapter_read
+    left join book_memory_state m on m.book_id=b.id order by last_read desc nulls last
+    """)
+    for row in rows:
+        if row.get("last_read"):
+            row["last_read"] = row["last_read"].isoformat()
+    return jsonify(
+        books=rows,
+        basis="用户为出版物定位或章节起点，知夏为章节起点，覆盖率仅按已完成章节正文字符计",
+    )

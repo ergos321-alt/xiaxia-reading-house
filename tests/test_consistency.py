@@ -47,7 +47,7 @@ def test_binary_assets_are_private_storage_metadata_only():
     browser_sources = "\n".join(
         path.read_text(encoding="utf-8")
         for path in (ROOT / "static").rglob("*")
-        if path.is_file()
+        if path.is_file() and path.suffix.lower() != ".png"
     )
 
     assert "data bytea" not in sql.lower()

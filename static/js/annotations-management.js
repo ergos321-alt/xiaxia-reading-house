@@ -50,6 +50,7 @@
     try {
       const data = await api(`/api/management/traces?${query}`);
       traces = data.traces || [];
+      if(JSON.parse(localStorage.getItem('study-paper')||'{}').spoilers==='开启')traces=traces.filter(t=>t.content_type==="user_annotation");
       render();
     } catch (error) {
       list.innerHTML = `<p class="form-error">读取失败：${escapeHtml(error.message)}</p>`;

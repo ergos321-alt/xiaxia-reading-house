@@ -226,7 +226,7 @@ const applyFlowUI = () => {
 const saveProgress = locator => {
     lastLocator = locator
     clearTimeout(saveTimer)
-    saveTimer = setTimeout(() => api(`/api/books/${bookId}/publication-progress`, {
+    saveTimer = setTimeout(() => api(`/api/books/${bookId}/publication-progress` + (window.roundQuery||""), {
         method: 'PUT', body: JSON.stringify({ locator, progression: locator.progression }),
     }).catch(() => showStatus('阅读位置暂时没有保存')), 650)
 }
@@ -288,6 +288,7 @@ const ensureRecordLocator = async (record, kind, { navigate = false } = {}) => {
         throw error
     }
     const engineLocator = await adapter.locatorFromSeed(record.locator_seed, { navigate })
+    if(record.studyHighlight){record.engine_locator=engineLocator;return engineLocator}
     return persistRecordLocator(record, kind, engineLocator)
 }
 
@@ -314,6 +315,8 @@ const refreshTraces = async () => {
             traceRevalidated = true
         }
         const data = await api(`/api/books/${bookId}/engine-traces`)
+        window.sight=lastLocator
+        await window.traceView?.(data)
         annotations = data.annotations || []
         thoughts = data.xiaxia_thoughts || []
         for (const item of annotations) await addTraceDecoration(item, 'user')
@@ -362,7 +365,7 @@ const saveAnnotation = async (comment, candidate = savedSelection) => {
     let annotation
     try {
         updateSelectionDebug('save_post_started', { save_stage: 'post_started' })
-        const result = await api('/api/annotations', {
+        const result = await api('/api/annotations' + (window.roundQuery||""), {
             method: 'POST', body: JSON.stringify({ book_id: bookId, engine_locator: snapshot, comment }),
         })
         annotation = result.annotation
@@ -428,6 +431,7 @@ const openNewNote = () => {
 const openTrace = (kind, id) => {
     const record = recordById(kind, id)
     if (!record) return
+    window.thread?.(record)
     openRecord = { kind, id: String(id) }
     $('#trace-record-choices').hidden = true
     $('#annotation-kind').textContent = kind === 'user' ? '我的划线 / 批注' : '林知夏的独立想法'
@@ -438,9 +442,9 @@ const openTrace = (kind, id) => {
     $('#annotation-xiaxia-reply').textContent = record.xiaxia_response || ''
     $('#xiaxia-thought-section').hidden = kind !== 'xiaxia'
     $('#annotation-xiaxia-thought').textContent = record.content || ''
-    $('#thought-user-reply-section').hidden = kind !== 'xiaxia'
+    $('#thought-user-reply-section').hidden = kind !== 'xiaxia'||!!record.studyHighlight
     $('#thought-user-reply').textContent = record.user_response || '（我还没有回复）'
-    $('#thought-actions').hidden = kind !== 'xiaxia'
+    $('#thought-actions').hidden = kind !== 'xiaxia'||!!record.studyHighlight
     $('#annotation-actions').hidden = kind !== 'user'
     $('#thought-reply-delete').hidden = !record.user_response
     $('#thought-reply-edit').textContent = record.user_response ? '编辑我的回复' : '回复林知夏'
@@ -449,6 +453,7 @@ const openTrace = (kind, id) => {
 }
 
 const openTraceChoices = records => {
+    $('#discussion')?.replaceChildren()
     const choices = $('#trace-record-choices')
     choices.replaceChildren()
     choices.hidden = false
@@ -570,6 +575,7 @@ const initialize = async () => {
         }
         $('#reader-book-title').textContent = book.title
         document.title = `${book.title} · 共读小屋`
+        if(window.roundQuery)book.publication_progress=await window.roundProgress('publication')
         lastLocator = book.publication_progress?.locator || null
         const downloaded = await FoliateReaderAdapter.downloadPublication(
             source.signed_url, source.book.filename, abortController.signal)
@@ -666,6 +672,7 @@ $('#highlight-selection').addEventListener('click', () => {
     const snapshot = savedSelection && structuredClone(savedSelection)
     saveAnnotation('', snapshot)
 })
+$('#excerpt-selection')?.addEventListener('click',()=>savedSelection&&window.studio({engine_locator:structuredClone(savedSelection)},bookId))
 $('#note-selection').addEventListener('click', openNewNote)
 $('#note-form').addEventListener('submit', async event => {
     event.preventDefault()
@@ -746,10 +753,11 @@ $('#font-up').addEventListener('click', () => {
     adapter.setPreferences({ fontSize })
 })
 $('#finish-book-button').addEventListener('click', async () => {
+    if(window.roundQuery){await window.flushRound();return window.roundPanel()}
     const button = $('#finish-book-button')
     button.disabled = true
     try {
-        if (lastLocator) await api(`/api/books/${bookId}/publication-progress`, {
+        if (lastLocator) await api(`/api/books/${bookId}/publication-progress` + (window.roundQuery||""), {
             method: 'PUT', body: JSON.stringify({ locator: lastLocator, progression: 1 }),
         })
         await api(`/api/books/${bookId}/completion`, { method: 'POST' })
@@ -762,7 +770,7 @@ $('#finish-book-button').addEventListener('click', async () => {
 
 addEventListener('pagehide', () => {
     clearInterval(tracePoll)
-    if (lastLocator) fetch(`/api/books/${bookId}/publication-progress`, {
+    if (lastLocator) fetch(`/api/books/${bookId}/publication-progress` + (window.roundQuery||""), {
         method: 'PUT', credentials: 'same-origin', keepalive: true,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ locator: lastLocator, progression: lastLocator.progression }),
@@ -771,5 +779,10 @@ addEventListener('pagehide', () => {
     adapter.closePublication()
 })
 
+window.flushRound=async()=>{
+  if(window.roundQuery&&lastLocator)await api('/api/books/'+bookId+'/publication-progress'+window.roundQuery,{method:'PUT',body:JSON.stringify({locator:lastLocator,progression:lastLocator.progression})})
+}
+window.openMark=r=>openTrace(r.content||r.studyHighlight?'xiaxia':'user',r.id)
+window.turnPaper=dir=>dir>0?adapter.next():adapter.previous()
 installSelectionDiagnostics()
 initialize()

@@ -1,3 +1,9 @@
+# Reading House V3
+
+Deploy on the V2/007 database after backup and validation. Only run migrations/20261212134806_v3_study.sql for this upgrade. Do not reinitialize existing databases.
+The room at /study requires a private session. Supply private scene art separately under study_art or in the restricted reading_private.art relation (name text, part int, payload bytea). Do not publish artwork, screenshots or private backups.
+Use an Authorization Bearer header with ACTION_API_TOKEN on every MCP request. See mcp-tools.json and openapi-v3.yaml for the additive interface. The historical notes below do not describe current MCP authentication.
+
 # Xiaxia Reading House V2
 
 一间私人双人 AI 共读空间。Supabase PostgreSQL 只保存结构化数据、正文文本和稳定锚点；原始 EPUB/TXT、封面及 EPUB 正文图片保存在私有 Supabase Storage。服务器只提供书籍事实、文本、状态与持久化能力，不生成林知夏人格内容。

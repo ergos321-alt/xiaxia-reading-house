@@ -7,7 +7,10 @@ import hashlib
 import json
 import logging
 import os
-import resource
+try:
+    import resource
+except ImportError:
+    resource = None
 import tempfile
 import threading
 import time
@@ -638,7 +641,7 @@ def _rss_mb() -> float:
             resident_pages * os.sysconf("SC_PAGE_SIZE") / (1024 * 1024), 2
         )
     except (OSError, ValueError, IndexError):
-        value = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        value = (resource.getrusage(resource.RUSAGE_SELF).ru_maxrss if resource else 0)
         return round(value / 1024, 2)
 
 
@@ -650,7 +653,7 @@ def _peak_rss_mb() -> float:
                     return round(int(line.split()[1]) / 1024, 2)
     except (OSError, ValueError, IndexError):
         pass
-    value = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    value = (resource.getrusage(resource.RUSAGE_SELF).ru_maxrss if resource else 0)
     return round(value / 1024, 2)
 
 

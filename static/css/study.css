@@ -1,0 +1,350 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: #fff5df;
+  background: #231c1c;
+  font:
+    16px/1.6 Georgia,
+    "Songti SC",
+    "SimSun",
+    serif;
+}
+main,
+#inside {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  scrollbar-width: none;
+  border: none;
+}
+#stage {
+  position: relative;
+  width: max(100vw, 177.78dvh);
+  height: max(100dvh, 56.25vw);
+  background: url(/study/art/room.png) center/100% 100%;
+  isolation: isolate;
+}
+#lake,
+#shade,
+#things {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#lake {
+  inset: 1.3% 27.2% 53.4% 38.6%;
+  clip-path: polygon(
+    16% 0,
+    90% 0,
+    95% 40%,
+    95% 42%,
+    88% 45%,
+    82% 70%,
+    95% 72%,
+    95% 100%,
+    1% 100%,
+    1% 74%
+  );
+  background:
+    linear-gradient(
+      90deg,
+      transparent 48%,
+      #412f24 48%,
+      #674939 50%,
+      transparent 51%
+    ),
+    linear-gradient(transparent 47%, #4f3929 47%, #715544 49%, transparent 50%),
+    url(/study/art/lake.png) center/cover;
+  overflow: hidden;
+}
+#lake.closed {
+  background: repeating-linear-gradient(88deg, #836755, #ddd1b4 6%, #a98e71 9%);
+}
+#lake i {
+  position: absolute;
+  top: -5%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: white;
+  animation: fall 7s linear infinite;
+  box-shadow: 0 0 6px white;
+}
+@keyframes fall {
+  to {
+    transform: translate(2vw, 60vh);
+  }
+}
+#shade {
+  background:
+    radial-gradient(ellipse at 71% 30%, #ffcf8138, transparent 32%),
+    linear-gradient(#14213a25, transparent 58%, #130e1355);
+}
+header,
+nav {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  left: 3vw;
+  right: 3vw;
+  pointer-events: none;
+}
+header {
+  top: 3vh;
+}
+nav {
+  bottom: 4vh;
+  right: auto;
+  background: #221c198f;
+  border-radius: 40px;
+  padding: 4px;
+  backdrop-filter: blur(12px);
+}
+header strong {
+  margin-right: auto;
+  font-size: clamp(20px, 2vw, 34px);
+  text-shadow: 0 1px 9px #160c09;
+  letter-spacing: 0.14em;
+}
+small {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.3em;
+}
+button,
+a,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  padding: 7px 13px;
+  border-radius: 20px;
+  background: #3c2d247f;
+  cursor: pointer;
+  pointer-events: auto;
+}
+nav button {
+  background: none;
+}
+button:hover,
+button:focus-visible {
+  box-shadow:
+    0 0 0 1px #fff4cb,
+    0 0 20px #ffe6ac77;
+}
+.hot,
+.piece {
+  position: absolute;
+  background: none;
+  display: grid;
+  place-items: center;
+  border-radius: 25%;
+  padding: 0;
+}
+.hot span {
+  border-radius: 30px;
+  padding: 0.35em 1em;
+  background: #39271c95;
+  border: 1px solid #fbe5c8;
+  box-shadow: 0 0 12px #ffd29d66;
+  backdrop-filter: blur(7px);
+  white-space: nowrap;
+  opacity: 0;
+  transition: 0.25s;
+}
+.hot:hover span,
+.hot:focus-visible span,
+.hot.show span {
+  opacity: 1;
+}
+.piece {
+  width: 7%;
+  min-height: 7%;
+  max-height: 20%;
+  overflow: hidden;
+  box-shadow: 2px 5px 10px #2a1a1370;
+  border-radius: 2px;
+  transform: rotate(-4deg);
+  background: #f2dfa9;
+  color: #513e30;
+  font-size: clamp(12px, 1vw, 22px);
+  white-space: pre-wrap;
+}
+.piece img {
+  display: block;
+  width: 100%;
+  max-height: 18vh;
+  object-fit: contain;
+}
+.piece.decor {
+  background: none;
+  box-shadow: none;
+}
+.piece.frame {
+  border: 6px ridge #987453;
+  background: #f5e8cc;
+  padding: 5px;
+}
+.piece.book {
+  transform: perspective(30vw) rotateX(53deg) rotateZ(-13deg);
+  width: 9%;
+  border-bottom: 7px ridge #d6bfa2;
+}
+#inside {
+  background: #e8e6d8;
+  z-index: 4;
+}
+#disc {
+  position: fixed;
+  right: 2vw;
+  bottom: 4vh;
+  z-index: 5;
+  border: 1px solid #f4ddac;
+  font-size: 20px;
+  background: #352922dc;
+}
+dialog {
+  width: min(480px, 94vw);
+  max-height: 86dvh;
+  color: #3c3027;
+  background: linear-gradient(140deg, #fff7e9fa, #ead5bdfc);
+  border: 1px solid #fffaec;
+  padding: 22px;
+  border-radius: 16px;
+  box-shadow: 0 20px 60px #210d0755;
+}
+dialog::backdrop {
+  background: #150e0925;
+}
+#panel {
+  margin: auto 3vw 12vh auto;
+}
+dialog :is(button, a, input, select, textarea) {
+  background: #fff8ea99;
+  border: 1px solid #67452f33;
+  border-radius: 12px;
+  padding: 6px 10px;
+  margin: 3px;
+  max-width: 97%;
+}
+dialog button:hover,
+dialog .active {
+  background: #73503c;
+  color: white;
+}
+dialog button.close {
+  float: right;
+  border: none;
+  background: none;
+  color: #483020;
+  font-size: 22px;
+  padding: 0 8px;
+}
+h2 {
+  font-weight: 500;
+  margin: 0 0 14px;
+}
+dialog label {
+  display: block;
+  margin: 6px 0;
+}
+textarea {
+  width: 98%;
+  min-height: 110px;
+  cursor: text;
+}
+article {
+  border-top: 1px solid #714e3633;
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+article img {
+  max-width: 100%;
+  max-height: 210px;
+}
+article p {
+  white-space: pre-wrap;
+  margin: 0.4em 0;
+}
+time {
+  font-size: 12px;
+  color: #715845;
+}
+audio {
+  max-width: 100%;
+}
+output {
+  position: fixed;
+  top: 18px;
+  left: 20%;
+  background: #7c4636;
+  z-index: 9;
+}
+@media (max-width: 540px) {
+  nav {
+    gap: 0;
+  }
+  nav button {
+    padding: 6px 9px;
+  }
+  #panel {
+    margin: auto auto 10vh;
+  }
+  .hot span {
+    opacity: 0.85;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.song {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+.song i {
+  display: block;
+  width: 72px;
+  height: 72px;
+  flex: none;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #ffe4ab 0 3%, #944d31 4% 23%, transparent 24%),
+    conic-gradient(#161310, #4a423c, #100e0d, #1e1a17, #554e47, #161310);
+  box-shadow: 1px 4px 9px #422b233d;
+}
+.playing .song i {
+  animation: spin 5s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+#player:not([hidden]) + section h2 {
+  display: none;
+}
+#player audio {
+  width: 100%;
+}
+#panel article h3:empty {
+  display: none;
+}
+#panel label {
+  font-size: 14px;
+}
+#panel time {
+  font-family: system-ui;
+}

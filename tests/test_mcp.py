@@ -23,8 +23,10 @@ def test_mcp_discovery_matches_all_openapi_operations():
         if isinstance(operation, dict) and "operationId" in operation
     }
     tools = _tools()
-    assert {tool.name for tool in tools} == expected
-    assert len(tools) == len(expected) == 19
+    assert len(expected) == 19
+    assert {tool.name for tool in tools} == expected | {
+        "listStudy","listStudyMedia","saveStudy","uploadStudyMedia","getPairProgress","readingRound","saveRoundProgress","getBackCover","writeReflection","writeReadingLetter"
+    }
 
 
 def test_mcp_argument_names_and_requiredness_match_openapi():

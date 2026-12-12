@@ -226,6 +226,11 @@ def create_annotation():
                 Jsonb(engine_locator) if engine_locator else None,
             ),
         ).fetchone()
+        if "round" in request.args:
+            from rounds import check_round
+            key=request.args.get("round",type=UUID)
+            check_round(conn,key,book_id,"user")
+            conn.execute("insert into study_trace_rounds(trace_id,round_id,book_id) values(%s,%s,%s)",(row["id"],key,book_id))
         operations.record(
             conn, actor="user", operation_type="create_annotation",
             target_type="user_annotation", target_id=row["id"],

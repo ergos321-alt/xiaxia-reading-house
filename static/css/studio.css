@@ -1,0 +1,65 @@
+.studio {
+  width: min(940px, 96vw);
+  max-height: 94dvh;
+  background: #f7eedf;
+  color: #40362c;
+  border: none;
+  border-radius: 15px;
+  padding: 20px;
+}
+.studio[open] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+.studio img {
+  max-height: 70dvh;
+  max-width: 100%;
+  box-shadow: 0 10px 30px #3219082b;
+}
+.studio form section {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+.studio form label {
+  display: flex;
+  flex-wrap: wrap;
+  font: 14px/2 sans-serif;
+  align-items: center;
+}
+.studio :is(button, select, input, a) {
+  border-radius: 6px;
+  border: 0;
+  padding: 5px 7px;
+  background: #fffaf1;
+  color: #493a2c;
+  max-width: 100%;
+  accent-color: #6b7f6f;
+  cursor: pointer;
+  font-size: 14px;
+}
+.studio input[type="range"] {
+  width: 106px;
+}
+.studio footer {
+  margin-top: 18px;
+}
+.studio footer button:first-child {
+  background: #506358;
+  color: white;
+}
+@media (max-width: 700px) {
+  .studio[open] {
+    display: block;
+  }
+  .studio img {
+    max-height: 38vh;
+  }
+  .studio > div {
+    text-align: center;
+  }
+  .studio h2 {
+    font-size: 18px;
+  }
+}

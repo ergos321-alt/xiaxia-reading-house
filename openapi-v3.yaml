@@ -1,0 +1,444 @@
+openapi: 3.1.0
+info:
+  title: Reading House V3 additions
+  version: 3.0.0-preview
+security:
+- bearer: []
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+paths:
+  /api/study:
+    get:
+      operationId: listStudy
+      description: List room, decor, note, wish, shelf, letter, journal, collection,
+        music, reply, excerpt, template, round or highlight. history=item UUID returns
+        revisions.
+      responses:
+        '200':
+          description: JSON result
+        '400':
+          description: Invalid input
+        '401':
+          description: Missing bearer
+        '409':
+          description: Conflict or locked
+      parameters:
+      - name: kind
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: null
+          title: Kind
+        in: query
+      - name: book_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          default: null
+          title: Book Id
+        in: query
+      - name: parent
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          default: null
+          title: Parent
+        in: query
+      - name: history
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          default: null
+          title: History
+        in: query
+      - name: q
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: null
+          title: Q
+        in: query
+      - name: limit
+        required: false
+        schema:
+          default: 50
+          title: Limit
+          type: integer
+        in: query
+      - name: offset
+        required: false
+        schema:
+          default: 0
+          title: Offset
+          type: integer
+        in: query
+    post:
+      operationId: saveStudy
+      description: 'Create with fresh UUID or replace using returned id/version. data:
+        title,text,media,tags,x,y; shelf: shelves array user/xiaxia/shared; excerpt/highlight:
+        source canonical range. Reply parent=trace ID. Letters are immutable; recipient
+        sets read.'
+      responses:
+        '200':
+          description: JSON result
+        '400':
+          description: Invalid input
+        '401':
+          description: Missing bearer
+        '409':
+          description: Conflict or locked
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                kind:
+                  enum:
+                  - room
+                  - decor
+                  - note
+                  - wish
+                  - shelf
+                  - letter
+                  - journal
+                  - collection
+                  - music
+                  - reply
+                  - excerpt
+                  - template
+                  - round
+                  - highlight
+                  title: Kind
+                  type: string
+                data:
+                  additionalProperties: true
+                  title: Data
+                  type: object
+                id:
+                  format: uuid
+                  title: Id
+                  type: string
+                version:
+                  default: 0
+                  title: Version
+                  type: integer
+                book_id:
+                  anyOf:
+                  - format: uuid
+                    type: string
+                  - type: 'null'
+                  default: null
+                  title: Book Id
+                parent:
+                  anyOf:
+                  - format: uuid
+                    type: string
+                  - type: 'null'
+                  default: null
+                  title: Parent
+                archived:
+                  default: false
+                  title: Archived
+                  type: boolean
+                read:
+                  default: false
+                  title: Read
+                  type: boolean
+              required:
+              - kind
+              - data
+              - id
+  /api/study/media:
+    get:
+      operationId: listStudyMedia
+      description: List private reusable image and audio IDs, MIME, owner and time,
+        50 at a time.
+      responses:
+        '200':
+          description: JSON result
+        '400':
+          description: Invalid input
+        '401':
+          description: Missing bearer
+        '409':
+          description: Conflict or locked
+      parameters:
+      - name: offset
+        required: false
+        schema:
+          default: 0
+          title: Offset
+          type: integer
+        in: query
+    post:
+      operationId: uploadStudyMedia
+      description: Private JPEG, PNG, WebP, MP3 or WAV, raw base64 up to 18 MiB decoded.
+        Reuse returned id.
+      responses:
+        '200':
+          description: JSON result
+        '400':
+          description: Invalid input
+        '401':
+          description: Missing bearer
+        '409':
+          description: Conflict or locked
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                base64:
+                  title: Base64
+                  type: string
+              required:
+              - base64
+  /api/study/progress:
+    get:
+      operationId: getPairProgress
+      description: Book positions and separate confirmed chapter text coverage.
+      responses:
+        '200':
+          description: JSON result
+        '400':
+          description: Invalid input
+        '401':
+          description: Missing bearer
+        '409':
+          description: Conflict or locked
+  /api/study/round:
+    post:
+      operationId: readingRound
+      description: Read a rereading round, submit your private reflection and 1–5
+        rating or write after mutual reveal.
+      responses:
+        '200':
+          description: JSON result
+        '400':
+          description: Invalid input
+        '401':
+          description: Missing bearer
+        '409':
+          description: Conflict or locked
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                book_id:
+                  format: uuid
+                  title: Book Id
+                  type: string
+                round_id:
+                  format: uuid
+                  title: Round Id
+                  type: string
+                reflection:
+                  anyOf:
+                  - type: string
+                  - type: 'null'
+                  default: null
+                  title: Reflection
+                rating:
+                  anyOf:
+                  - type: integer
+                  - type: 'null'
+                  default: null
+                  title: Rating
+                letter:
+                  anyOf:
+                  - type: string
+                  - type: 'null'
+                  default: null
+                  title: Letter
+              required:
+              - book_id
+              - round_id
+  /api/xiaxia/books/{book_id}/back-cover:
+    get:
+      operationId: getBackCover
+      description: Read only what Xiaxia may see under the mutual reveal rule.
+      responses:
+        '200':
+          description: JSON result
+        '400':
+          description: Invalid input
+        '401':
+          description: Missing bearer
+        '409':
+          description: Conflict or locked
+      parameters:
+      - name: book_id
+        required: true
+        schema:
+          format: uuid
+          title: Book Id
+          type: string
+        in: path
+  /api/xiaxia/books/{book_id}/reflection:
+    put:
+      operationId: writeReflection
+      description: Write Xiaxia's own blind reflection after completion.
+      responses:
+        '200':
+          description: JSON result
+        '400':
+          description: Invalid input
+        '401':
+          description: Missing bearer
+        '409':
+          description: Conflict or locked
+      parameters:
+      - name: book_id
+        required: true
+        schema:
+          format: uuid
+          title: Book Id
+          type: string
+        in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                rating:
+                  maximum: 5
+                  minimum: 1
+                  title: Rating
+                  type: integer
+                review_text:
+                  title: Review Text
+                  type: string
+              required:
+              - rating
+              - review_text
+  /api/xiaxia/books/{book_id}/letter:
+    put:
+      operationId: writeReadingLetter
+      description: Write a V2 after-reading letter, subject to original locks.
+      responses:
+        '200':
+          description: JSON result
+        '400':
+          description: Invalid input
+        '401':
+          description: Missing bearer
+        '409':
+          description: Conflict or locked
+      parameters:
+      - name: book_id
+        required: true
+        schema:
+          format: uuid
+          title: Book Id
+          type: string
+        in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                content:
+                  title: Content
+                  type: string
+              required:
+              - content
+  /api/ai/progress:
+    post:
+      operationId: saveRoundProgress
+      description: Validated chapter/chunk checkpoint for one rereading without replacing
+        V2.
+      responses:
+        '200':
+          description: JSON result
+        '400':
+          description: Invalid input
+        '401':
+          description: Missing bearer
+        '409':
+          description: Conflict or locked
+      parameters:
+      - name: round
+        required: true
+        schema:
+          type: string
+          format: uuid
+        in: query
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                book_id:
+                  format: uuid
+                  title: Book Id
+                  type: string
+                chapter_id:
+                  anyOf:
+                  - format: uuid
+                    type: string
+                  - type: 'null'
+                  default: null
+                  title: Chapter Id
+                chunk_index:
+                  anyOf:
+                  - minimum: 0
+                    type: integer
+                  - type: 'null'
+                  default: null
+                  title: Chunk Index
+                chunk_id:
+                  anyOf:
+                  - type: string
+                  - type: 'null'
+                  default: null
+                  title: Chunk Id
+                last_block_id:
+                  anyOf:
+                  - type: string
+                  - type: 'null'
+                  default: null
+                  title: Last Block Id
+                last_annotation_seen:
+                  anyOf:
+                  - format: uuid
+                    type: string
+                  - type: 'null'
+                  default: null
+                  title: Last Annotation Seen
+                chapter_completed:
+                  anyOf:
+                  - type: boolean
+                  - type: 'null'
+                  default: null
+                  title: Chapter Completed
+              required:
+              - book_id

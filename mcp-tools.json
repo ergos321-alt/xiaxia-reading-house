@@ -1,0 +1,1301 @@
+{
+  "getReadingState": {
+    "description": "Return the current book, chapter, and saved reading position.",
+    "input": {
+      "properties": {},
+      "title": "getReadingStateArguments",
+      "type": "object"
+    }
+  },
+  "listBooks": {
+    "description": "Search or page through lightweight book records.",
+    "input": {
+      "properties": {
+        "query": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Query"
+        },
+        "limit": {
+          "default": 10,
+          "maximum": 50,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "offset": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        }
+      },
+      "title": "listBooksArguments",
+      "type": "object"
+    }
+  },
+  "listBookChapters": {
+    "description": "List stable chapter IDs and chapter order for one book.",
+    "input": {
+      "properties": {
+        "book_id": {
+          "format": "uuid",
+          "title": "Book Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "book_id"
+      ],
+      "title": "listBookChaptersArguments",
+      "type": "object"
+    }
+  },
+  "listBookAnnotations": {
+    "description": "List a book's annotations and Xiaxia Thoughts with stable anchors.",
+    "input": {
+      "properties": {
+        "book_id": {
+          "format": "uuid",
+          "title": "Book Id",
+          "type": "string"
+        },
+        "filter": {
+          "default": "all",
+          "enum": [
+            "all",
+            "highlights",
+            "comments",
+            "replies"
+          ],
+          "title": "Filter",
+          "type": "string"
+        }
+      },
+      "required": [
+        "book_id"
+      ],
+      "title": "listBookAnnotationsArguments",
+      "type": "object"
+    }
+  },
+  "getReadingContext": {
+    "description": "Read a chapter chunk with its stable blocks and associated traces.",
+    "input": {
+      "properties": {
+        "chapter_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Chapter Id"
+        },
+        "annotation_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Annotation Id"
+        },
+        "chunk_index": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Chunk Index"
+        },
+        "include_adjacent": {
+          "default": false,
+          "title": "Include Adjacent",
+          "type": "boolean"
+        }
+      },
+      "title": "getReadingContextArguments",
+      "type": "object"
+    }
+  },
+  "listPendingAnnotations": {
+    "description": "List pending user annotations, optionally for one book.",
+    "input": {
+      "properties": {
+        "book_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Book Id"
+        },
+        "limit": {
+          "default": 20,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "title": "listPendingAnnotationsArguments",
+      "type": "object"
+    }
+  },
+  "markAnnotationSeen": {
+    "description": "Mark a user annotation as seen and persist its reading checkpoint.",
+    "input": {
+      "properties": {
+        "annotation_id": {
+          "format": "uuid",
+          "title": "Annotation Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "annotation_id"
+      ],
+      "title": "markAnnotationSeenArguments",
+      "type": "object"
+    }
+  },
+  "replyToAnnotation": {
+    "description": "Create or replace Xiaxia's reply to one user annotation.",
+    "input": {
+      "properties": {
+        "annotation_id": {
+          "format": "uuid",
+          "title": "Annotation Id",
+          "type": "string"
+        },
+        "response": {
+          "maxLength": 50000,
+          "minLength": 1,
+          "title": "Response",
+          "type": "string"
+        }
+      },
+      "required": [
+        "annotation_id",
+        "response"
+      ],
+      "title": "replyToAnnotationArguments",
+      "type": "object"
+    }
+  },
+  "updateAnnotationReply": {
+    "description": "Update Xiaxia's existing reply to one user annotation.",
+    "input": {
+      "properties": {
+        "annotation_id": {
+          "format": "uuid",
+          "title": "Annotation Id",
+          "type": "string"
+        },
+        "response": {
+          "maxLength": 50000,
+          "minLength": 1,
+          "title": "Response",
+          "type": "string"
+        }
+      },
+      "required": [
+        "annotation_id",
+        "response"
+      ],
+      "title": "updateAnnotationReplyArguments",
+      "type": "object"
+    }
+  },
+  "deleteAnnotationReply": {
+    "description": "Delete Xiaxia's reply while retaining the user annotation.",
+    "input": {
+      "properties": {
+        "annotation_id": {
+          "format": "uuid",
+          "title": "Annotation Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "annotation_id"
+      ],
+      "title": "deleteAnnotationReplyArguments",
+      "type": "object"
+    }
+  },
+  "listXiaxiaThoughts": {
+    "description": "List paginated Xiaxia Thoughts for one book and optional chapter.",
+    "input": {
+      "properties": {
+        "book_id": {
+          "format": "uuid",
+          "title": "Book Id",
+          "type": "string"
+        },
+        "chapter_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Chapter Id"
+        },
+        "page": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "page_size": {
+          "default": 20,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Page Size",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "book_id"
+      ],
+      "title": "listXiaxiaThoughtsArguments",
+      "type": "object"
+    }
+  },
+  "createXiaxiaThought": {
+    "description": "Create a Xiaxia Thought with the supplied reading anchor.",
+    "input": {
+      "properties": {
+        "book_id": {
+          "format": "uuid",
+          "title": "Book Id",
+          "type": "string"
+        },
+        "chapter_id": {
+          "format": "uuid",
+          "title": "Chapter Id",
+          "type": "string"
+        },
+        "scope": {
+          "enum": [
+            "range",
+            "block",
+            "chapter"
+          ],
+          "title": "Scope",
+          "type": "string"
+        },
+        "content": {
+          "maxLength": 50000,
+          "title": "Content",
+          "type": "string"
+        },
+        "mark_type": {
+          "default": "thought",
+          "title": "Mark Type",
+          "type": "string"
+        },
+        "block_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Block Id"
+        },
+        "selected_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selected Text"
+        },
+        "start_block_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Start Block Id"
+        },
+        "start_offset": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Start Offset"
+        },
+        "end_block_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End Block Id"
+        },
+        "end_offset": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End Offset"
+        }
+      },
+      "required": [
+        "book_id",
+        "chapter_id",
+        "scope",
+        "content"
+      ],
+      "title": "createXiaxiaThoughtArguments",
+      "type": "object"
+    }
+  },
+  "updateXiaxiaThought": {
+    "description": "Update supplied Xiaxia Thought fields and optionally its anchor.",
+    "input": {
+      "properties": {
+        "thought_id": {
+          "format": "uuid",
+          "title": "Thought Id",
+          "type": "string"
+        },
+        "content": {
+          "anyOf": [
+            {
+              "maxLength": 50000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Content"
+        },
+        "mark_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mark Type"
+        },
+        "scope": {
+          "anyOf": [
+            {
+              "enum": [
+                "range",
+                "block",
+                "chapter"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scope"
+        },
+        "block_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Block Id"
+        },
+        "selected_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selected Text"
+        },
+        "start_block_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Start Block Id"
+        },
+        "start_offset": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Start Offset"
+        },
+        "end_block_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End Block Id"
+        },
+        "end_offset": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End Offset"
+        }
+      },
+      "required": [
+        "thought_id"
+      ],
+      "title": "updateXiaxiaThoughtArguments",
+      "type": "object"
+    }
+  },
+  "deleteXiaxiaThought": {
+    "description": "Delete one Xiaxia-owned Thought using the Reading API.",
+    "input": {
+      "properties": {
+        "thought_id": {
+          "format": "uuid",
+          "title": "Thought Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "thought_id"
+      ],
+      "title": "deleteXiaxiaThoughtArguments",
+      "type": "object"
+    }
+  },
+  "deleteXiaxiaThoughts": {
+    "description": "Delete Xiaxia Thoughts for a book and optional chapter.",
+    "input": {
+      "properties": {
+        "book_id": {
+          "format": "uuid",
+          "title": "Book Id",
+          "type": "string"
+        },
+        "chapter_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Chapter Id"
+        }
+      },
+      "required": [
+        "book_id"
+      ],
+      "title": "deleteXiaxiaThoughtsArguments",
+      "type": "object"
+    }
+  },
+  "previewXiaxiaThoughts": {
+    "description": "Validate Thought candidates and return their candidate IDs and anchors.",
+    "input": {
+      "$defs": {
+        "ThoughtInput": {
+          "additionalProperties": false,
+          "properties": {
+            "book_id": {
+              "format": "uuid",
+              "title": "Book Id",
+              "type": "string"
+            },
+            "chapter_id": {
+              "format": "uuid",
+              "title": "Chapter Id",
+              "type": "string"
+            },
+            "scope": {
+              "enum": [
+                "range",
+                "block",
+                "chapter"
+              ],
+              "title": "Scope",
+              "type": "string"
+            },
+            "mark_type": {
+              "default": "thought",
+              "title": "Mark Type",
+              "type": "string"
+            },
+            "content": {
+              "maxLength": 50000,
+              "title": "Content",
+              "type": "string"
+            },
+            "block_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Block Id"
+            },
+            "selected_text": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Selected Text"
+            },
+            "start_block_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Start Block Id"
+            },
+            "start_offset": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Start Offset"
+            },
+            "end_block_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "End Block Id"
+            },
+            "end_offset": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "End Offset"
+            }
+          },
+          "required": [
+            "book_id",
+            "chapter_id",
+            "scope",
+            "content"
+          ],
+          "title": "ThoughtInput",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "candidates": {
+          "items": {
+            "$ref": "#/$defs/ThoughtInput"
+          },
+          "maxItems": 50,
+          "minItems": 1,
+          "title": "Candidates",
+          "type": "array"
+        }
+      },
+      "required": [
+        "candidates"
+      ],
+      "title": "previewXiaxiaThoughtsArguments",
+      "type": "object"
+    }
+  },
+  "commitXiaxiaThoughts": {
+    "description": "Commit previously validated Thought candidates by ID.",
+    "input": {
+      "properties": {
+        "candidate_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "maxItems": 50,
+          "minItems": 1,
+          "title": "Candidate Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "candidate_ids"
+      ],
+      "title": "commitXiaxiaThoughtsArguments",
+      "type": "object"
+    }
+  },
+  "saveAiProgress": {
+    "description": "Save an AI reading checkpoint using the existing validation rules.",
+    "input": {
+      "properties": {
+        "book_id": {
+          "format": "uuid",
+          "title": "Book Id",
+          "type": "string"
+        },
+        "chapter_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Chapter Id"
+        },
+        "chunk_index": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Chunk Index"
+        },
+        "chunk_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Chunk Id"
+        },
+        "last_block_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Block Id"
+        },
+        "last_annotation_seen": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Annotation Seen"
+        },
+        "chapter_completed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Chapter Completed"
+        }
+      },
+      "required": [
+        "book_id"
+      ],
+      "title": "saveAiProgressArguments",
+      "type": "object"
+    }
+  },
+  "undoLastReadingAction": {
+    "description": "Undo Xiaxia's latest trace operation when the API permits it.",
+    "input": {
+      "properties": {},
+      "title": "undoLastReadingActionArguments",
+      "type": "object"
+    }
+  },
+  "listStudy": {
+    "description": "List room, decor, note, wish, shelf, letter, journal, collection, music, reply, excerpt, template, round or highlight. history=item UUID returns revisions.",
+    "input": {
+      "properties": {
+        "kind": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kind"
+        },
+        "book_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Book Id"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent"
+        },
+        "history": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "History"
+        },
+        "q": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Q"
+        },
+        "limit": {
+          "default": 50,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "offset": {
+          "default": 0,
+          "title": "Offset",
+          "type": "integer"
+        }
+      },
+      "title": "listStudyArguments",
+      "type": "object"
+    }
+  },
+  "saveStudy": {
+    "description": "Create with fresh UUID or replace using returned id/version. data: title,text,media,tags,x,y; shelf: shelves array user/xiaxia/shared; excerpt/highlight: source canonical range. Reply parent=trace ID. Letters are immutable; recipient sets read.",
+    "input": {
+      "properties": {
+        "kind": {
+          "enum": [
+            "room",
+            "decor",
+            "note",
+            "wish",
+            "shelf",
+            "letter",
+            "journal",
+            "collection",
+            "music",
+            "reply",
+            "excerpt",
+            "template",
+            "round",
+            "highlight"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "data": {
+          "additionalProperties": true,
+          "title": "Data",
+          "type": "object"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "version": {
+          "default": 0,
+          "title": "Version",
+          "type": "integer"
+        },
+        "book_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Book Id"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent"
+        },
+        "archived": {
+          "default": false,
+          "title": "Archived",
+          "type": "boolean"
+        },
+        "read": {
+          "default": false,
+          "title": "Read",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "data",
+        "id"
+      ],
+      "title": "saveStudyArguments",
+      "type": "object"
+    }
+  },
+  "listStudyMedia": {
+    "description": "List private reusable image and audio IDs, MIME, owner and time, 50 at a time.",
+    "input": {
+      "properties": {
+        "offset": {
+          "default": 0,
+          "title": "Offset",
+          "type": "integer"
+        }
+      },
+      "title": "listStudyMediaArguments",
+      "type": "object"
+    }
+  },
+  "uploadStudyMedia": {
+    "description": "Private JPEG, PNG, WebP, MP3 or WAV, raw base64 up to 18 MiB decoded. Reuse returned id.",
+    "input": {
+      "properties": {
+        "base64": {
+          "title": "Base64",
+          "type": "string"
+        }
+      },
+      "required": [
+        "base64"
+      ],
+      "title": "uploadStudyMediaArguments",
+      "type": "object"
+    }
+  },
+  "getPairProgress": {
+    "description": "Book positions and separate confirmed chapter text coverage.",
+    "input": {
+      "properties": {},
+      "title": "getPairProgressArguments",
+      "type": "object"
+    }
+  },
+  "getBackCover": {
+    "description": "Read only what Xiaxia may see under the mutual reveal rule.",
+    "input": {
+      "properties": {
+        "book_id": {
+          "format": "uuid",
+          "title": "Book Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "book_id"
+      ],
+      "title": "getBackCoverArguments",
+      "type": "object"
+    }
+  },
+  "writeReflection": {
+    "description": "Write Xiaxia's own blind reflection after completion.",
+    "input": {
+      "properties": {
+        "book_id": {
+          "format": "uuid",
+          "title": "Book Id",
+          "type": "string"
+        },
+        "rating": {
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Rating",
+          "type": "integer"
+        },
+        "review_text": {
+          "title": "Review Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "book_id",
+        "rating",
+        "review_text"
+      ],
+      "title": "writeReflectionArguments",
+      "type": "object"
+    }
+  },
+  "writeReadingLetter": {
+    "description": "Write a V2 after-reading letter, subject to original locks.",
+    "input": {
+      "properties": {
+        "book_id": {
+          "format": "uuid",
+          "title": "Book Id",
+          "type": "string"
+        },
+        "content": {
+          "title": "Content",
+          "type": "string"
+        }
+      },
+      "required": [
+        "book_id",
+        "content"
+      ],
+      "title": "writeReadingLetterArguments",
+      "type": "object"
+    }
+  },
+  "readingRound": {
+    "description": "Read a rereading round, submit your private reflection and 1–5 rating or write after mutual reveal.",
+    "input": {
+      "properties": {
+        "book_id": {
+          "format": "uuid",
+          "title": "Book Id",
+          "type": "string"
+        },
+        "round_id": {
+          "format": "uuid",
+          "title": "Round Id",
+          "type": "string"
+        },
+        "reflection": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reflection"
+        },
+        "rating": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rating"
+        },
+        "letter": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Letter"
+        }
+      },
+      "required": [
+        "book_id",
+        "round_id"
+      ],
+      "title": "readingRoundArguments",
+      "type": "object"
+    }
+  },
+  "saveRoundProgress": {
+    "description": "Validated chapter/chunk checkpoint for one rereading without replacing V2.",
+    "input": {
+      "$defs": {
+        "AiProgressInput": {
+          "additionalProperties": false,
+          "properties": {
+            "book_id": {
+              "format": "uuid",
+              "title": "Book Id",
+              "type": "string"
+            },
+            "chapter_id": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Chapter Id"
+            },
+            "chunk_index": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Chunk Index"
+            },
+            "chunk_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Chunk Id"
+            },
+            "last_block_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Last Block Id"
+            },
+            "last_annotation_seen": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Last Annotation Seen"
+            },
+            "chapter_completed": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Chapter Completed"
+            }
+          },
+          "required": [
+            "book_id"
+          ],
+          "title": "AiProgressInput",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "round_id": {
+          "format": "uuid",
+          "title": "Round Id",
+          "type": "string"
+        },
+        "progress": {
+          "$ref": "#/$defs/AiProgressInput"
+        }
+      },
+      "required": [
+        "round_id",
+        "progress"
+      ],
+      "title": "saveRoundProgressArguments",
+      "type": "object"
+    }
+  }
+}
