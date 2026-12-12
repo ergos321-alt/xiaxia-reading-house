@@ -87,7 +87,13 @@ def protect(response):
     response.headers.update(
         {
             "Cache-Control": "no-store",
-            "Referrer-Policy": "no-referrer",
+            # no-referrer also suppresses Origin on browser form POSTs.
+            # Keep the origin for consent, never the path or OAuth parameters.
+            "Referrer-Policy": (
+                "strict-origin"
+                if response.mimetype == "text/html" and "Location" not in response.headers
+                else "no-referrer"
+            ),
             "X-Frame-Options": "DENY",
             "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
         }

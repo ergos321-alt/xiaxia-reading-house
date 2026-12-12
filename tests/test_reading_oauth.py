@@ -74,7 +74,9 @@ def flow(web, method="none"):
         ).status_code
         == 400
     )
-    assert web.get(endpoint, query_string=q).status_code == 200
+    page = web.get(endpoint, query_string=q)
+    assert page.status_code == 200
+    assert page.headers["Referrer-Policy"] == "strict-origin"
 
     def consent(password):
         with web.session_transaction() as session:
@@ -82,12 +84,16 @@ def flow(web, method="none"):
         return web.post(
             endpoint,
             query_string=q,
+            headers={"Origin": ISSUER},
             data=dict(decision="allow", password=password, csrf=csrf),
         )
 
-    assert consent("wrong").status_code == 403
+    retry = consent("wrong")
+    assert retry.status_code == 403
+    assert retry.headers["Referrer-Policy"] == "strict-origin"
     res = consent("fixture")
     assert res.status_code == 303
+    assert res.headers["Referrer-Policy"] == "no-referrer"
     args = parse_qs(urlsplit(res.location).query)
     assert args["iss"] == [ISSUER] and args["state"] == ["xyz"]
     params = dict(client_id=cid, resource=RESOURCE)
