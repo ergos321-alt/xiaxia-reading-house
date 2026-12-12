@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import contextlib
+import hmac
+from starlette.responses import JSONResponse
 import os
 from typing import Annotated, Any, Literal
 from uuid import UUID
@@ -328,6 +330,9 @@ def undoLastReadingAction() -> dict[str, Any]:
 
 @contextlib.asynccontextmanager
 async def lifespan(_app: Starlette):
+    import threading
+    import release_backup
+    threading.Thread(target=release_backup.run, daemon=True).start()
     async with reading_mcp.session_manager.run():
         yield
 
@@ -343,7 +348,11 @@ reading_wsgi_app = WSGIMiddleware(reading_app, workers=2)
 
 async def dispatch_http(scope, receive, send):
     """Send /mcp to MCP and preserve existing Flask HTTP routes."""
-    if scope["path"] == "/mcp":
+    if scope["path"].rstrip("/") == "/mcp":
+        token = os.environ.get("ACTION_API_TOKEN", "")
+        supplied = dict(scope["headers"]).get(b"authorization", b"")
+        if not token or not hmac.compare_digest(supplied, ("Bearer " + token).encode()):
+            return await JSONResponse({"error":"unauthorized"}, status_code=401)(scope,receive,send)
         await mcp_http_app(scope, receive, send)
     else:
         await reading_wsgi_app(scope, receive, send)
