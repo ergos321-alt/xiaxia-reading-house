@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>书房连接 · Reading House</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e6ebdf;color:#273d33;font:16px/1.8 system-ui;display:grid;place-items:center;min-height:100svh}
+main{width:min(92vw,440px);padding:2rem;background:#fffcf2;border-radius:18px;box-shadow:0 14px 50px #2b403511}small{letter-spacing:.2em}h1{font: bold 26px serif}
+input,button{font:inherit;padding:.65em .9em;border-radius:10px;border:1px solid #adbaaa;background:white}input{width:100%;margin:.5em 0 1em}button{cursor:pointer}button[value=allow]{color:white;background:#355a49}strong{color:#96392b}
+</style>
+<main><small>READING HOUSE</small>
+<h1>{{ '撤销书房连接' if manage else '允许 ChatGPT 进入书房？' }}</h1>
+{% if manage %}<p>所有通过 OAuth 连接的设备都将失去访问权限。原网页和 Action 密钥不受影响。</p>
+{% else %}<p>仅当你刚刚在自己的 ChatGPT 中发起连接时才继续。授权后，ChatGPT 可以知夏的身份阅读私人藏书、查看信件、读写笔迹及管理共享书房。</p><p>连接可自动续期。你可以随时在 <a href="/oauth/manage">连接管理</a> 撤销授权。</p>{% endif %}
+{% if error %}<strong>密码不正确，请重试。</strong>{% endif %}
+<form method="post"><input type="hidden" name="csrf" value="{{session.consent}}">
+<label>书房密码<input type="password" name="password" required autocomplete="current-password"></label>
+<button name="decision" value="allow">{{ '确认撤销全部' if manage else '允许连接' }}</button>
+<button name="decision" value="deny" formnovalidate>取消</button></form></main></html>

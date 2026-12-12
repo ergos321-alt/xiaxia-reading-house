@@ -79,6 +79,8 @@ def create_app(test_config: dict | None = None) -> Flask:
     from study import bp as study_bp
     import rounds  # register round endpoints before attaching the blueprint
     app.register_blueprint(study_bp)
+    from reading_oauth import bp as oauth_bp
+    app.register_blueprint(oauth_bp)
     app.register_blueprint(reading_bp)
     app.register_blueprint(annotations_bp)
     app.register_blueprint(management_bp)

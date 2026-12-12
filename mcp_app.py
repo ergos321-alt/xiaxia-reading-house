@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import contextlib
+import asyncio
+import reading_oauth
 import hmac
 import logging
 from starlette.responses import JSONResponse
@@ -423,8 +425,13 @@ async def dispatch_http(scope, receive, send):
     if scope["path"].rstrip("/") == "/mcp":
         token = os.environ.get("ACTION_API_TOKEN", "")
         supplied = dict(scope["headers"]).get(b"authorization", b"")
-        if not token or not hmac.compare_digest(supplied, ("Bearer " + token).encode()):
-            return await JSONResponse({"error":"unauthorized"}, status_code=401)(scope,receive,send)
+        scheme, _, raw = supplied.partition(b" ")
+        ok = scheme.lower() == b"bearer" and token and hmac.compare_digest(raw, token.encode())
+        if not ok and scheme.lower() == b"bearer" and raw.startswith(b"rha_"):
+            ok = await asyncio.to_thread(reading_oauth.valid_access, raw.decode("latin1"))
+        if not ok:
+            return await JSONResponse({"error":"unauthorized"}, status_code=401,
+                headers={"WWW-Authenticate": reading_oauth.CHALLENGE})(scope,receive,send)
         await mcp_http_app(scope, receive, send)
     else:
         await reading_wsgi_app(scope, receive, send)
