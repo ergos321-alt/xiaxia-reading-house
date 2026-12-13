@@ -10,8 +10,26 @@
     <link rel="stylesheet" href="/static/css/study.css" />
     <link rel="stylesheet" href="/static/css/studio.css" />
     <script src="/static/js/studio.js" defer></script>
+    {% if r2 %}
+    <link rel="stylesheet" href="/static/css/room.css">
+    <link rel="preload" as="image" href="/study/r2/wide.webp" media="(min-aspect-ratio:1/1)">
+    <link rel="preload" as="image" href="/study/r2/tall.webp" media="(max-aspect-ratio:999/1000) and (min-width:601px)">
+    {% endif %}
   </head>
   <body>
+    {% if r2 %}
+    <main id="room">
+      <canvas id="blur" aria-hidden="true" width="110" height="110"></canvas>
+      <div id="canvasBox">
+        <canvas id="view" aria-label="共读小屋"></canvas>
+        <div id="targets"></div>
+      </div>
+      <div id="loading">推开房门…</div>
+    </main>
+    <header><button id="home" title="小屋入口">共读小屋</button><button id="arrange">布置</button></header>
+    <nav id="dock" aria-label="小屋导航"></nav>
+    <dialog id="sheet"></dialog>
+    {% else %}
     <main>
       <div id="stage">
         <div id="lake"></div>
@@ -29,6 +47,7 @@
       ><button data-go="journal">手账</button
       ><button data-go="letter">信箱</button><button data-go="menu">•••</button>
     </nav>
+    {% endif %}
     <iframe id="inside" title="书与书页" hidden></iframe
     ><button id="disc" data-go="music">♫</button>
     <dialog id="panel">
@@ -51,5 +70,6 @@
     </dialog>
     <output role="alert"></output>
     <script src="/static/js/study.js" defer></script>
+    {% if r2 %}<script src="/static/js/room.js" defer></script>{% endif %}
   </body>
 </html>

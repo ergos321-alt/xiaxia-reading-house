@@ -1,0 +1,212 @@
+{
+  "letter": {
+    "name": "藏书笺",
+    "family": "letter",
+    "width": 1080,
+    "pad": 136,
+    "sizes": [
+      79,
+      51,
+      43
+    ],
+    "leading": 1.85,
+    "top": 283,
+    "tail": 253,
+    "minH": 1300,
+    "paper": "#f2e7cf",
+    "threshold": [
+      18,
+      85
+    ],
+    "font": 1
+  },
+  "calendar": {
+    "name": "岁时",
+    "family": "calendar",
+    "width": 1080,
+    "pad": 99,
+    "sizes": [
+      71,
+      51,
+      43
+    ],
+    "leading": 1.68,
+    "top": 698,
+    "tail": 173,
+    "minH": 1440,
+    "paper": "#fcf8ed",
+    "threshold": [
+      18,
+      85
+    ],
+    "font": 1
+  },
+  "photo": {
+    "name": "天光",
+    "family": "photo",
+    "width": 1080,
+    "pad": 91,
+    "sizes": [
+      69,
+      51,
+      43
+    ],
+    "leading": 1.72,
+    "top": 690,
+    "tail": 197,
+    "minH": 1440,
+    "paper": "#15262a",
+    "threshold": [
+      18,
+      85
+    ],
+    "font": 1
+  },
+  "pair": {
+    "name": "两封短札",
+    "family": "pair",
+    "width": 1080,
+    "pad": 108,
+    "sizes": [
+      65,
+      48,
+      42
+    ],
+    "leading": 1.78,
+    "top": 196,
+    "tail": 548,
+    "minH": 1440,
+    "paper": "#f5efe4",
+    "threshold": [
+      18,
+      85
+    ],
+    "font": 1
+  },
+  "minimal": {
+    "name": "句读",
+    "family": "minimal",
+    "width": 1080,
+    "pad": 110,
+    "sizes": [
+      96,
+      59,
+      48
+    ],
+    "leading": 1.68,
+    "top": 262,
+    "tail": 232,
+    "minH": 1140,
+    "paper": "#f4f0e8",
+    "threshold": [
+      18,
+      85
+    ],
+    "font": 0
+  },
+  "thread": {
+    "name": "线装",
+    "family": "letter",
+    "width": 1080,
+    "pad": 156,
+    "sizes": [
+      71,
+      48,
+      41
+    ],
+    "leading": 1.91,
+    "top": 220,
+    "tail": 277,
+    "minH": 1290,
+    "paper": "#e9e5d4",
+    "threshold": [
+      18,
+      85
+    ],
+    "font": 1
+  },
+  "almanac": {
+    "name": "月相",
+    "family": "calendar",
+    "width": 1080,
+    "pad": 116,
+    "sizes": [
+      70,
+      50,
+      43
+    ],
+    "leading": 1.77,
+    "top": 356,
+    "tail": 463,
+    "minH": 1440,
+    "paper": "#e7ede4",
+    "threshold": [
+      18,
+      85
+    ],
+    "font": 1
+  },
+  "frame": {
+    "name": "留影",
+    "family": "photo",
+    "width": 1080,
+    "pad": 96,
+    "sizes": [
+      64,
+      49,
+      43
+    ],
+    "leading": 1.61,
+    "top": 723,
+    "tail": 175,
+    "minH": 1440,
+    "paper": "#fcf8ee",
+    "threshold": [
+      18,
+      85
+    ],
+    "font": 1
+  },
+  "duet": {
+    "name": "对页",
+    "family": "pair",
+    "width": 1080,
+    "pad": 108,
+    "sizes": [
+      66,
+      48,
+      41
+    ],
+    "leading": 1.81,
+    "top": 228,
+    "tail": 495,
+    "minH": 1440,
+    "paper": "#e6eeec",
+    "threshold": [
+      18,
+      85
+    ],
+    "font": 1
+  },
+  "type": {
+    "name": "巨字",
+    "family": "minimal",
+    "width": 1080,
+    "pad": 96,
+    "sizes": [
+      111,
+      64,
+      48
+    ],
+    "leading": 1.46,
+    "top": 198,
+    "tail": 260,
+    "minH": 1100,
+    "paper": "#1d3837",
+    "threshold": [
+      18,
+      85
+    ],
+    "font": 0
+  }
+}

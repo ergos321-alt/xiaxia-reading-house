@@ -44,14 +44,17 @@
     );
     renderBooks(books);
   }
-  for (const id of ["shelves", "status", "order", "find"])
-    $(id).oninput = refresh;
-  $("grid").onclick = () => document.body.classList.toggle("flat");
+  let wall;
+  if (!window.mountWall)
+    for (const id of ["shelves", "status", "order", "find"])
+      $(id).oninput = refresh;
+  if (!window.mountWall)
+    $("grid").onclick = () => document.body.classList.toggle("flat");
   const study = (kind) => {
     if (parent !== window) parent.postMessage({ study: kind }, location.origin);
     else location.href = "/study#" + kind;
   };
-  $("wishes").onclick = () => study("wish");
+  if ($("wishes")) $("wishes").onclick = () => study("wish");
   function arrange(b) {
     const m = info(b.id),
       d = m?.data || {},
@@ -141,6 +144,7 @@
   }
 
   async function loadBooks() {
+    if (wall) return wall.reload();
     shelf.setAttribute("aria-busy", "true");
     try {
       const data = await api("/api/books");
@@ -314,11 +318,21 @@
         result.book.text_index_status === "pending"
           ? `《${result.book.title}》已加入书架，可以立即阅读；夏夏的正文整理可稍后进行。`
           : `《${result.book.title}》已经放上书架。`;
+      if (wall) {
+        try {
+          await wall.added(result.book);
+        } catch (error) {
+          uploadStatus.classList.add("error");
+          uploadStatus.textContent =
+            "原书已入库，归属或愿望关联未完成，请从已有藏书选取。";
+        }
+      }
       await loadBooks();
     } catch (error) {
       uploadStatus.classList.add("error");
       if (error.data?.error === "book_already_exists") {
         uploadStatus.textContent = `《${error.data.title}》已经在书架上。`;
+        if (wall) await wall.existing(error.data.book_id);
       } else {
         uploadStatus.textContent = `导入失败：${error.message}`;
       }
@@ -403,5 +417,15 @@
     return node.innerHTML;
   }
 
+  if (window.mountWall)
+    wall = window.mountWall({
+      api,
+      openBookEditor,
+      deleteBook,
+      buildTextIndex,
+      study,
+      fileInput,
+      uploadStatus,
+    });
   loadBooks();
 })();

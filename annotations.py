@@ -215,7 +215,7 @@ def create_annotation():
                 prefix_text, suffix_text, comment, status,
                 engine_locator, engine_locator_version, engine_anchor_verified_at
             ) values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending',
-                      %s, %s, case when %s is null then null else now() end)
+                      %s, %s, case when %s::jsonb is null then null else now() end)
             returning *
             """,
             (

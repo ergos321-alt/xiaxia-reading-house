@@ -190,7 +190,8 @@ def create_app(test_config: dict | None = None) -> Flask:
     @web_required
     def library_page():
         return render_template(
-            "library.html", max_upload_mb=app.config["MAX_UPLOAD_MB"]
+            "library.html", max_upload_mb=app.config["MAX_UPLOAD_MB"],
+            wall=request.args.get("view") != "classic",
         )
 
     @app.get("/reader/<uuid:book_id>")

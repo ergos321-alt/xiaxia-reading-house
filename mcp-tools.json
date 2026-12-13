@@ -854,7 +854,7 @@
     }
   },
   "listStudy": {
-    "description": "List room, decor, note, wish, shelf, letter, journal, collection, music, reply, excerpt, template, round or highlight. history=item UUID returns revisions.",
+    "description": "List room, decor, note, wish, shelf, shelf_group, bookmark, letter, journal, collection, music, reply, excerpt, template, round or highlight. history=item UUID returns revisions.",
     "input": {
       "properties": {
         "kind": {
@@ -936,7 +936,7 @@
     }
   },
   "saveStudy": {
-    "description": "Create with fresh UUID or replace using returned id/version. data: title,text,media,tags,x,y; shelf: shelves array user/xiaxia/shared; excerpt/highlight: source canonical range. Reply parent=trace ID. Letters are immutable; recipient sets read.",
+    "description": "Create with fresh UUID or replace using returned id/version. data: title,text,media,tags,x,y; bookmark: book_id and data.cfi or data.chapter + data.block; shelf_group: title; shelf: book_id, shelves array user/xiaxia/shared and groups array of shelf_group IDs, rank, tags; excerpt/highlight: source canonical range. Reply parent=trace ID. Letters are immutable; recipient sets read.",
     "input": {
       "properties": {
         "kind": {
@@ -946,6 +946,8 @@
             "note",
             "wish",
             "shelf",
+            "shelf_group",
+            "bookmark",
             "letter",
             "journal",
             "collection",
@@ -1051,7 +1053,7 @@
     }
   },
   "getPairProgress": {
-    "description": "Book positions and separate confirmed chapter text coverage.",
+    "description": "Per book, current.user and current.xiaxia have separate round_id (null for first read), fraction (0-1 or null), basis and finished. Legacy percentage fields and ai_coverage refer to the first read.",
     "input": {
       "properties": {},
       "title": "getPairProgressArguments",

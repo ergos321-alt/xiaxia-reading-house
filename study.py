@@ -18,6 +18,7 @@ from flask import (
 )
 from psycopg.types.json import Jsonb
 from PIL import Image, ImageOps
+from r2_assets import asset, DIGESTS
 import database as db
 import storage
 from annotations import _thought_anchor
@@ -31,6 +32,8 @@ KINDS = (
     "note",
     "wish",
     "shelf",
+    "shelf_group",
+    "bookmark",
     "letter",
     "journal",
     "collection",
@@ -79,17 +82,48 @@ def art(name):
     return response
 
 
+def layer(folder, name):
+    key = folder + "/" + name
+    if key not in DIGESTS:
+        return jsonify(error="missing_layer"), 404
+    return send_file(io.BytesIO(asset(key)),download_name=name,etag=DIGESTS[key])
+
+
+@bp.get("/study/editions/<name>")
+@web_required
+def edition_layer(name):
+    return layer("editions",name)
+
+
+@bp.get("/study/shelf/<name>")
+@web_required
+def shelf_layer(name):
+    return layer("shelf",name)
+
+
+@bp.get("/study/r2/<name>")
+@web_required
+def room_layer(name):
+    if not (name == "layout.json" or name.endswith(".webp")):
+        return jsonify(error="missing_layer"), 404
+    return layer("r2",name)
+
+
 @bp.get("/study")
 @web_required
 def page():
-    return render_template("study.html")
+    use_r2 = (
+        request.args.get("room") != "classic"
+        and "r2/layout.json" in DIGESTS
+    )
+    return render_template("study.html", r2=use_r2)
 
 
 @bp.after_request
 def private(response):
     response.headers["Cache-Control"] = (
         "private, max-age=3600"
-        if request.endpoint == "study.art"
+        if request.endpoint in {"study.art", "study.room_layer", "study.shelf_layer"}
         else "private, no-store"
     )
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -150,12 +184,31 @@ def listing():
     return jsonify(items=rows[:limit], more=len(rows) > limit, actor=actor())
 
 
-def anchor(book, data):
+def anchor(book, data, item_id=None):
     source = data.get("source")
     if not isinstance(source, dict) or not book:
         raise ValueError
-    if source.get("engine_locator"):
-        result = map_engine_selection(book, source["engine_locator"])
+    locator = source.get("engine_locator")
+    # Saved CFI metadata can lack the original browser offset. Trust only an
+    # identical previously verified anchor on this book and unchanged source.
+    if locator and not isinstance(locator, dict):
+        raise ValueError
+    saved = (
+        locator
+        and item_id
+        and source.get("chapter_id")
+        and db.fetch_one(
+            """select 1 from study_versions v join books b on b.id=v.book_id
+        where v.id=%s and v.book_id=%s and v.kind='excerpt'
+        and b.source_sha256=%s and v.data->'source'=%s::jsonb limit 1""",
+            (item_id, book, locator.get("source_sha256"), json.dumps(source)),
+        )
+    )
+    if locator and not saved:
+        result = map_engine_selection(book, locator)
+        offset = locator.get("original_start")
+        if type(offset) is int and offset >= 0:
+            result["engine_locator"]["original_start"] = offset
     else:
         chapter = uid(source.get("chapter_id"))
         row = db.fetch_one(
@@ -166,6 +219,19 @@ def anchor(book, data):
             raise ValueError
         result = _thought_anchor("range", source, row["content_html"])
         result["chapter_id"] = chapter
+        if saved:
+            if any(
+                result[k] != source.get(k)
+                for k in (
+                    "start_block_id",
+                    "start_offset",
+                    "end_block_id",
+                    "end_offset",
+                    "selected_text",
+                )
+            ):
+                raise ValueError
+            result.update(engine_locator=locator, book_id=book)
     data["source"] = json.loads(json.dumps(result, default=str))
     data["text"] = result["selected_text"]
 
@@ -186,18 +252,72 @@ def render_excerpt(book, data):
             raise ValueError
         photo = storage.download_bytes(row["object_path"])
     notes = []
-    if style.get("notes"):
+    layout = style.get("edition")
+    if layout:
+        from datetime import datetime, timedelta, timezone
+        from editions import conf, render as compose
+
+        if not isinstance(layout, str) or layout not in conf:
+            raise ValueError
+        zone = timezone(timedelta(hours=8))
+        if style.get("day") and not isinstance(style["day"], str):
+            raise ValueError
+        date = (
+            datetime.strptime(
+                style.get("day") or datetime.now(zone).date().isoformat(), "%Y-%m-%d"
+            )
+            .date()
+            .isoformat()
+        )
+        style["day"] = date
+        data["edition_version"] = 2
+        data["author"] = info["author"]
+    if style.get("notes") and (not layout or layout in ("pair", "duet")):
         src = data["source"]
         for table, field, label, color in (
             ("annotations", "comment", "张超", "#784f32"),
             ("xiaxia_thoughts", "content", "知夏", "#425975"),
         ):
             rows = db.fetch_all(
-                f"select {field} as content from {table} where book_id=%s and chapter_id=%s and start_block_id=%s and selected_text=%s order by created_at",
-                (book, uid(src["chapter_id"]), src["start_block_id"], data["text"]),
+                f"select {field} as content, created_at from {table} where book_id=%s and chapter_id=%s and start_block_id=%s and selected_text=%s and start_offset=%s and end_block_id=%s and end_offset=%s order by created_at",
+                (
+                    book,
+                    uid(src["chapter_id"]),
+                    src["start_block_id"],
+                    data["text"],
+                    src["start_offset"],
+                    src["end_block_id"],
+                    src["end_offset"],
+                ),
             )
-            notes.extend((label, r["content"], color) for r in rows if r["content"])
+            notes.extend(
+                (
+                    label,
+                    r["content"],
+                    r["created_at"].astimezone(zone).strftime("%H:%M")
+                    if layout
+                    else color,
+                )
+                for r in rows
+                if r["content"]
+            )
     try:
+        if layout:
+            image = compose(
+                layout,
+                data["text"],
+                photo,
+                info["title"] or "",
+                info["author"] or "",
+                date,
+                notes,
+                style.get("tint"),
+            )
+            data.update(
+                comments=notes,
+                pixels=[int.from_bytes(image[i : i + 4], "big") for i in (16, 20)],
+            )
+            return image
         return render(data["text"], info, style, photo, notes)
     except (KeyError, ValueError) as exc:
         raise ValueError from exc
@@ -208,7 +328,7 @@ def render_excerpt(book, data):
 def preview():
     data = request.json["data"]
     book = uid(request.json["book_id"])
-    anchor(book, data)
+    anchor(book, data, uid(request.json.get("id")))
     return send_file(io.BytesIO(render_excerpt(book, data)), mimetype="image/png")
 
 
@@ -262,17 +382,31 @@ def save():
         or any(not isinstance(block, dict) for block in data["blocks"])
     ):
         raise ValueError
-    if kind == "wish" and not str(data.get("title") or "").strip():
+    if kind == "bookmark":
+        if not book or parent:
+            raise ValueError
+        cfi = data.get("cfi")
+        if cfi is not None:
+            if not isinstance(cfi, str) or not cfi.startswith("epubcfi(") or len(cfi) > 8192:
+                raise ValueError
+        elif not uid(data.get("chapter")) or not str(data.get("block", "")).startswith("b"):
+            raise ValueError
+    if kind == "shelf_group" and (book or parent):
+        raise ValueError
+    if kind in ("shelf_group", "wish") and not str(data.get("title") or "").strip():
         raise ValueError
     if kind in ("letter", "reply") and not str(data.get("text") or "").strip():
         raise ValueError
     if kind in ("excerpt", "highlight") or data.get("source"):
-        anchor(book, data)
+        anchor(book, data, key if kind == "excerpt" else None)
     if kind == "excerpt":
         data["output"] = store_media(render_excerpt(book, data))["id"]
     if kind == "shelf" and (
         not isinstance(data.get("shelves"), list)
-        or not set(data["shelves"]) <= {"user", "xiaxia", "shared"}
+        or not all(x in ("user","xiaxia","shared") for x in data["shelves"])
+        or not isinstance(data.get("groups", []), list)
+        or not all(isinstance(k,str) and uid(k) for k in data.get("groups", []))
+        or not isinstance(data.get("rank",0), (int,float))
     ):
         raise ValueError
     with db.transaction() as c:
@@ -304,6 +438,22 @@ def save():
             and not c.execute("select 1 from books where id=%s", (book,)).fetchone()
         ):
             raise ValueError
+        if kind == "shelf":
+            if old:
+                data = {**old["data"], **data}
+            groups = set(data.get("groups", []))
+            if groups:
+                existing = c.execute(
+                    f"select id from {LATEST} where kind='shelf_group' and id=any(%s)",
+                    ([uid(g) for g in groups],),
+                ).fetchall()
+                if len(existing) != len(groups):
+                    raise ValueError
+        if old and kind == "bookmark" and old["author"] != who:
+            return jsonify(error="forbidden"), 403
+        if old and kind == "room":
+            # Preserve layout and unknown fields for clients predating R2.
+            data = {**old["data"], **data}
         if kind == "highlight" and who != "xiaxia":
             return jsonify(error="use_annotation_endpoint"), 403
         if (
@@ -505,6 +655,13 @@ def progress():
         then p.progression*100 else coalesce(u.prior,0)*100.0/nullif(u.total,0) end::float user_position,
       (coalesce(x.prior,0)*100.0/nullif(x.total,0))::float ai_position,
       (x.covered*100.0/nullif(x.total,0))::float ai_coverage,
+      greatest(p.updated_at,case when r.updated_at>b.created_at then r.updated_at end) user_at,
+      case when s.last_chapter_read is not null then s.updated_at end xiaxia_at,
+      case when p.updated_at is not null and (r.updated_at is null or p.updated_at>=r.updated_at)
+        then jsonb_build_object('progression', p.progression)
+        else jsonb_build_object('chapter_id',r.chapter_id,'position',coalesce(r.position,'{}')) end user_checkpoint,
+      jsonb_build_object('chapter_id',s.last_chapter_read,'chunk_index',s.last_chunk_index,
+                         'last_block_id',s.last_block_id,'chapter_completed',s.chapter_completed) xiaxia_checkpoint,
       m.user_completed_at,m.xiaxia_completed_at, greatest(p.updated_at,case when r.updated_at>b.created_at then r.updated_at end) last_read
     from books b left join reading_progress r on r.book_id=b.id
     left join publication_reading_progress p on p.book_id=b.id
@@ -512,6 +669,9 @@ def progress():
     left join weights u on u.id=r.chapter_id left join weights x on x.id=s.last_chapter_read
     left join book_memory_state m on m.book_id=b.id order by last_read desc nulls last
     """)
+    from shelf_positions import current_positions
+
+    current_positions(rows)
     for row in rows:
         if row.get("last_read"):
             row["last_read"] = row["last_read"].isoformat()

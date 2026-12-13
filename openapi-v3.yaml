@@ -13,9 +13,9 @@ paths:
   /api/study:
     get:
       operationId: listStudy
-      description: List room, decor, note, wish, shelf, letter, journal, collection,
-        music, reply, excerpt, template, round or highlight. history=item UUID returns
-        revisions.
+      description: List room, decor, note, wish, shelf, shelf_group, bookmark, letter,
+        journal, collection, music, reply, excerpt, template, round or highlight.
+        history=item UUID returns revisions.
       responses:
         '200':
           description: JSON result
@@ -91,9 +91,11 @@ paths:
     post:
       operationId: saveStudy
       description: 'Create with fresh UUID or replace using returned id/version. data:
-        title,text,media,tags,x,y; shelf: shelves array user/xiaxia/shared; excerpt/highlight:
-        source canonical range. Reply parent=trace ID. Letters are immutable; recipient
-        sets read.'
+        title,text,media,tags,x,y; bookmark: book_id and data.cfi or data.chapter
+        + data.block; shelf_group: title; shelf: book_id, shelves array user/xiaxia/shared
+        and groups array of shelf_group IDs, rank, tags; excerpt/highlight: source
+        canonical range. Reply parent=trace ID. Letters are immutable; recipient sets
+        read.'
       responses:
         '200':
           description: JSON result
@@ -117,6 +119,8 @@ paths:
                   - note
                   - wish
                   - shelf
+                  - shelf_group
+                  - bookmark
                   - letter
                   - journal
                   - collection
@@ -216,7 +220,9 @@ paths:
   /api/study/progress:
     get:
       operationId: getPairProgress
-      description: Book positions and separate confirmed chapter text coverage.
+      description: Per book, current.user and current.xiaxia have separate round_id
+        (null for first read), fraction (0-1 or null), basis and finished. Legacy
+        percentage fields and ai_coverage refer to the first read.
       responses:
         '200':
           description: JSON result

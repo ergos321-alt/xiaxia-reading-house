@@ -12,6 +12,7 @@
     薄暮蔷薇: ["#f2e2df", "#4f333c"],
     深夜月色: ["#1e2733", "#e1e5ed"],
   };
+  window.leaf?.configure(d,palette);
   const color = (v, def) => (/^#[0-9a-f]{6}$/i.test(v) ? v : def);
   const paper = color(d.paper, "#f3ecdf"),
     ink = color(d.ink, "#3f3933"),
@@ -180,6 +181,7 @@
       await window.roundPanel(window.currentChapter?.());
     };
   }
+  window.leaf?.mount(d);
   $("#paper-open").onclick = () => {
     const box = $("#paper-dialog");
     box.replaceChildren();
@@ -250,7 +252,7 @@
         "xiaxia-foliate-flow",
         scroll ? "scrolled" : "paginated",
       );
-      location.reload();
+      await window.flushRound?.(); location.reload();
     });
     box.showModal();
   };
@@ -321,6 +323,7 @@
     data.xiaxia_thoughts = ["纯正文", "自己"].includes(d.marks)
       ? []
       : data.xiaxia_thoughts.filter((r) => visible(r) && (!guard || passed(r)));
+    if(window.leaf) return window.leaf.update();
     side.hidden = d.notes !== "开启";
     side.replaceChildren();
     if (!side.hidden) {
@@ -342,6 +345,7 @@
   };
   window.thread = async (r) => {
     const area = $("#discussion");
+    if(window.leaf)for(const b of document.querySelectorAll('#trace-actions-menu > button'))b.remove()
     area.dataset.key = r.id;
     area.replaceChildren();
     if (r.selected_text)
@@ -364,9 +368,9 @@
         kind: "reply",
         archived,
       });
-      window.thread(r);
+      if(area.dataset.key === parent) window.thread(r);
     }
-    button(area, "续写讨论", () => post({}, prompt("写一条回复")));
+    if(window.leaf) window.leaf.reply(area,post); else button(area, "续写讨论", () => post({}, prompt("写一条回复")));
     let rows = [],
       page;
     do {
@@ -385,8 +389,8 @@
         continue;
       const p = para(
         area,
-        (row.author === "user" ? "🐶 " : "🐱 ") +
-          row.created_at +
+        (row.author === "user" ? "张先生 " : "知夏 ") +
+          (window.leaf ? new Date(row.created_at).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}) : row.created_at) +
           "　" +
           row.data.text,
       );
@@ -401,6 +405,7 @@
     }
   };
   window.bindReadingPage = (doc) => {
+    if(window.leaf)return window.leaf.bind(doc);
     doc.addEventListener("click", (e) => {
       if (
         doc.getSelection()?.isCollapsed &&
@@ -413,6 +418,7 @@
   window.bindReadingPage(document);
   if (d.spoilers === "开启")
     $("#annotations-overview-link").textContent = "书页痕迹 · 已隐藏对方";
+  if (window.leaf) return;
   if (
     d.turn !== "卷页" ||
     matchMedia("(prefers-reduced-motion: reduce)").matches ||

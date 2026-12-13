@@ -201,13 +201,17 @@ const closeTOC = () => {
 const renderTOC = items => {
     const list = $('#toc-list')
     list.replaceChildren()
-    for (const item of flattenTOC(items)) {
+    const entries=flattenTOC(items)
+    if(window.leaf && !entries.length) adapter.book.sections.forEach((section,index)=>{
+        if(section.linear!=='no') entries.push({label:'第 '+(index+1)+' 节',index,depth:0})
+    })
+    for (const item of entries) {
         const button = document.createElement('button')
         button.type = 'button'
         button.textContent = localizedText(item.label) || item.href || '未命名章节'
         button.style.paddingLeft = `${.75 + item.depth * .8}rem`
         button.addEventListener('click', async () => {
-            await adapter.goTo(item.href)
+            await adapter.goTo(item.href ?? item.index)
             closeTOC()
         })
         list.append(button)
@@ -590,7 +594,7 @@ const initialize = async () => {
             await handleInitialTraceTarget()
             tracePoll = setInterval(() => refreshTraces().catch(() => {}), 30000)
         }
-        showStatus('原始 EPUB 已打开')
+        if (!window.leaf) showStatus('原始 EPUB 已打开')
     } catch (error) {
         fallbackOrShowError(error)
     }
@@ -606,6 +610,12 @@ adapter.onRelocate(locator => {
     const percentage = Math.max(0, Math.min(100, locator.progression * 100))
     $('#reader-progress span').style.width = `${percentage}%`
     $('#chapter-position').textContent = `${percentage.toFixed(1)}%`
+    if(window.leaf){
+        const number=locator.section_index
+        $('#reader-chapter-title').textContent=localizedText(adapter.view?.lastLocation?.tocItem?.label)||('第 '+(number+1)+' 节')
+        $('#previous-chapter').disabled=number===0
+        $('#next-chapter').disabled=number+1>=adapter.book.sections.length
+    }
     saveProgress(locator)
     renderChapterThoughtMarker(locator)
     $('#finish-book-entry').hidden = locator.progression < .995
@@ -717,10 +727,12 @@ $('#page-next').addEventListener('click', () => {
 })
 $('#previous-chapter').addEventListener('click', () => {
     clearSelectionInteraction()
+    if(window.leaf&&lastLocator)return adapter.goTo(lastLocator.section_index-1)
     adapter.previous()
 })
 $('#next-chapter').addEventListener('click', () => {
     clearSelectionInteraction()
+    if(window.leaf&&lastLocator)return adapter.goTo(lastLocator.section_index+1)
     adapter.next()
 })
 $('#toc-button').addEventListener('click', () => {
@@ -780,8 +792,9 @@ addEventListener('pagehide', () => {
 })
 
 window.flushRound=async()=>{
-  if(window.roundQuery&&lastLocator)await api('/api/books/'+bookId+'/publication-progress'+window.roundQuery,{method:'PUT',body:JSON.stringify({locator:lastLocator,progression:lastLocator.progression})})
+  if(lastLocator)await api('/api/books/'+bookId+'/publication-progress'+window.roundQuery,{method:'PUT',body:JSON.stringify({locator:lastLocator,progression:lastLocator.progression})})
 }
+window.leaf?.source(()=>[...annotations,...thoughts].map(r=>({r,x:thoughts.includes(r)})),adapter)
 window.openMark=r=>openTrace(r.content||r.studyHighlight?'xiaxia':'user',r.id)
 window.turnPaper=dir=>dir>0?adapter.next():adapter.previous()
 installSelectionDiagnostics()

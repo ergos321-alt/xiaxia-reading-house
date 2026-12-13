@@ -63,3 +63,257 @@
     font-size: 18px;
   }
 }
+
+dialog.atelier[open] {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  box-sizing: border-box;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  border-radius: 0;
+  background: #eee9df;
+  color: #332e27;
+  display: grid;
+  grid-template: min(10vh, 96px) minmax(0, 1fr) / 61% 39%;
+  gap: 0;
+  font:
+    clamp(14px, 1.35vw, 22px)/1.5 Georgia,
+    "Songti SC",
+    serif;
+  overflow: hidden;
+  text-align: left;
+}
+.atelier [hidden] {
+  display: none !important;
+}
+.atelier :is(header, .bar, footer) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.atelier header {
+  position: static;
+  grid-column: 1/-1;
+  background: #fbf7ef;
+  padding: 0 3%;
+  font-size: 1.42em;
+  font-weight: bold;
+}
+.atelier :is(button, a) {
+  font: inherit;
+  min-width: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: none;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.atelier button:hover {
+  color: #397569;
+}
+.atelier .advanced,
+.atelier #variant,
+.atelier .pick {
+  margin-left: auto;
+  font: normal 0.83em sans-serif;
+}
+.atelier .advanced {
+  font-size: 0.64em;
+}
+.atelier .proof {
+  overflow: auto;
+  text-align: center;
+  padding: 5vh 0;
+}
+.atelier .proof img {
+  max-width: 90%;
+  height: auto;
+  max-height: 66dvh;
+  cursor: zoom-in;
+  filter: drop-shadow(0 3px 12px #54391730);
+}
+.atelier .proof img.zoom {
+  max-height: none;
+  cursor: zoom-out;
+}
+.atelier form {
+  align-self: start;
+  width: 83%;
+  padding-top: 9vh;
+  max-height: 88dvh;
+  box-sizing: border-box;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3.4vh;
+}
+.atelier .families {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3%;
+}
+.atelier .families button {
+  font-size: 0.83em;
+}
+.atelier .families img {
+  width: 100%;
+  aspect-ratio: 0.76;
+  object-fit: cover;
+  display: block;
+  margin-bottom: 10px;
+  border-radius: 2px;
+}
+.atelier [aria-pressed="true"] {
+  color: #2e5148;
+  font-weight: bold;
+}
+.atelier [aria-pressed="true"] img,
+.atelier .colors [aria-pressed="true"] {
+  outline: 2px solid #38594f;
+  outline-offset: 3px;
+}
+.atelier .colors button[data-tint] {
+  width: 1.25em;
+  height: 1.25em;
+  border: 1px solid #45341e22;
+  border-radius: 50%;
+}
+.atelier .colors {
+  margin-top: 2vh;
+}
+.atelier p {
+  margin: 0;
+  font: 13px/1.5 sans-serif;
+  color: #696051;
+}
+.atelier footer {
+  position: static;
+  background: #eee9df;
+  margin: 0;
+  padding: 4px 0;
+}
+.atelier footer :is(a, button) {
+  flex: 1;
+  border: 1px solid #38594f;
+  border-radius: 40px;
+  text-align: center;
+  font: normal 0.95em/3 sans-serif;
+}
+.atelier footer a {
+  color: white;
+  background: #38594f;
+}
+.atelier :disabled,
+.atelier a:not([href]) {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.atelier aside {
+  position: absolute;
+  right: 3%;
+  top: 10%;
+  width: min(90vw, 450px);
+  max-height: 65dvh;
+  overflow: auto;
+  background: #fffaf1;
+  box-sizing: border-box;
+  padding: 20px;
+  box-shadow: 0 10px 45px #34190729;
+  z-index: 2;
+}
+.atelier aside button {
+  margin: 10px;
+  text-decoration: underline;
+}
+.atelier aside input {
+  max-width: 100%;
+}
+@media (max-width: 1199px) {
+  dialog.atelier[open] {
+    grid-template:
+      min(8vh, 76px) minmax(0, 1fr) clamp(292px, 42dvh, 430px)
+      / 100%;
+    font-size: clamp(14px, 2vw, 19px);
+  }
+  .atelier .proof {
+    padding: 3dvh 0;
+  }
+  .atelier .proof img {
+    max-height: min(43dvh, calc(92dvh - 345px));
+  }
+  .atelier form {
+    width: min(90%, 540px);
+    height: 100%;
+    margin: auto;
+    padding: 4px 4px max(10px, env(safe-area-inset-bottom));
+    gap: 1.4dvh;
+  }
+  .atelier .families img {
+    max-height: 12dvh;
+  }
+  .atelier .colors {
+    margin-top: 0;
+  }
+  .atelier footer {
+    margin-top: auto;
+    position: sticky;
+    bottom: 0;
+  }
+}
+@media (max-height: 610px) {
+  dialog.atelier[open] {
+    grid-template: 50px minmax(0, 1fr) / 45% 55%;
+    font-size: 12px;
+  }
+  .atelier form {
+    padding-top: 2vh;
+    width: 94%;
+    height: calc(100dvh - 50px);
+  }
+  .atelier .proof img {
+    max-height: 76dvh;
+  }
+  .atelier .families img {
+    max-height: 18dvh;
+  }
+}
+
+.atelier footer button:first-child {
+  background: transparent;
+  color: #38594f;
+}
+.atelier header button:first-child {
+  width: 36px;
+  min-height: 42px;
+}
+.atelier .families button {
+  position: relative;
+}
+.atelier .families button::before {
+  content: "";
+  position: absolute;
+  top: 39%;
+  left: 17%;
+  width: 66%;
+  height: 18%;
+  background: repeating-linear-gradient(#4e463d70 0 1px, transparent 1px 4px);
+  pointer-events: none;
+}
+.atelier .families button:nth-child(3)::before {
+  background: repeating-linear-gradient(#fff9 0 1px, transparent 1px 4px);
+  top: 48%;
+}
+.atelier .families button:nth-child(4)::before {
+  top: 20%;
+  height: 32%;
+}
+.atelier .families button:last-child::before {
+  top: 30%;
+}

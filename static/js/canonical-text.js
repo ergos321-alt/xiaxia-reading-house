@@ -92,6 +92,7 @@ export const selectionContext = (doc, range, contextLength = 120) => {
     }
     return {
         highlight: quote,
+        original_start: start < 0 ? undefined : Array.from(index.text.slice(0, start)).length,
         before: start >= 0 ? index.text.slice(Math.max(0, start - contextLength), start) : '',
         after: start >= 0 ? index.text.slice(start + quote.length, start + quote.length + contextLength) : '',
     }

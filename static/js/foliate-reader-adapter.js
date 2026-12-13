@@ -180,6 +180,7 @@ export class FoliateReaderAdapter {
             expectedText: String(record.selected_text || ''),
             locator: record.engine_locator,
         })
+        window.leaf?.update()
         return this.#drawValue(cfi)
     }
 
@@ -303,7 +304,7 @@ export class FoliateReaderAdapter {
             value,
             kind,
             recordKeys: valid.map(item => item.recordKey),
-            color: kind === 'xiaxia' ? '#6f8795' : kind === 'shared' ? '#776b7b' : '#8b5c45',
+            color: window.leaf?.tone(kind) || (kind === 'xiaxia' ? '#6f8795' : kind === 'shared' ? '#776b7b' : '#8b5c45'),
         })
         return true
     }
@@ -360,6 +361,7 @@ export class FoliateReaderAdapter {
     #applyStyles() {
         if (!this.view) return
         this.view.renderer?.setAttribute('flow', this.flow)
+        if(window.leaf)this.view.renderer?.toggleAttribute('animated',!matchMedia('(prefers-reduced-motion: reduce)').matches)
         if(this.book?.rendition?.layout==='pre-paginated')return
         const s=window.bookStyle
         if(s){
@@ -367,6 +369,7 @@ export class FoliateReaderAdapter {
             this.view.renderer?.setAttribute('margin',Math.max(10,s.margin))
             this.view.renderer?.setAttribute('gap','3%')
         }
+        if(window.leaf) window.leaf.format(this.view.renderer,this.preferences.fontSize)
         this.view.renderer?.setStyles?.(`
             html { color-scheme: light; }
             body {
@@ -385,15 +388,16 @@ export class FoliateReaderAdapter {
                 margin-block-end: ${s?.gap??1.1}em;
             }
             img, svg, table { max-width: 100% !important; height: auto; }
+            ${window.leaf?.publicationCSS()||''}
             pre { white-space: pre-wrap !important; }
-            a { color: #77513f; text-underline-offset: 3px; }
+            a { color: ${window.leaf?.tone('user') || '#77513f'}; text-underline-offset: 3px; }
         `)
     }
 
     #bindEvents() {
         this.view.addEventListener('draw-annotation', event => {
             const { annotation, draw } = event.detail
-            const drawFunction = annotation.kind === 'xiaxia'
+            const drawFunction = annotation.kind === 'xiaxia' || (window.leaf && annotation.kind === 'user')
                 ? Overlayer.underline
                 : annotation.kind === 'shared' ? Overlayer.outline : Overlayer.highlight
             draw(drawFunction, {
@@ -423,6 +427,7 @@ export class FoliateReaderAdapter {
                 })
                 return
             }
+            window.leaf?.update()
             this.#emit('relocate', locator)
         })
         this.view.addEventListener('load', event => {

@@ -166,6 +166,7 @@ function piece(r, x, y, style, img, text, click) {
   }
 }
 function draw() {
+  if ($("#room")) return window.roomUI?.sync();
   const d = type("room")[0]?.data || {},
     now = new Date(),
     hour = now.getHours();
@@ -330,6 +331,7 @@ function settings(root) {
     await save(
       "room",
       {
+        ...d,
         scene: scene.value,
         closed: closed.checked,
         still: still.checked,
@@ -351,10 +353,20 @@ function settings(root) {
 }
 async function go(route) {
   const [kind, book] = route.split("/");
+  if (window.roomUI && ["dog", "room"].includes(kind)) {
+    panel.close();
+    return window.roomUI.open(kind);
+  }
   if (kind === "library") return openBook("/library");
   if (kind === "recent") {
-    const p = progress.find((p) => p.last_read);
-    return openBook(p ? "/reader/" + p.id : "/library");
+    const last = (row) => row.current?.user?.updated_at || row.last_read;
+    const p = progress
+      .filter(last)
+      .sort((a, b) => last(b).localeCompare(last(a)))[0];
+    const id = p?.current?.user?.round_id;
+    return openBook(
+      p ? "/reader/" + p.id + (id ? "?round=" + id : "") : "/library",
+    );
   }
   if (kind === "dog") return message("丢丢翻了个身，尾巴轻轻拍了两下地毯。");
   current = kind;
@@ -385,6 +397,8 @@ async function go(route) {
       "上传有权播放的 MP3 / WAV，点曲目启动。Spotify 链接由外部应用播放。",
     );
   }
+  if (kind === "journal" && $("#room"))
+    btn(root, "软木板与照片", () => go("note"));
   if (kind === "journal")
     for (const p of progress
       .filter((p) => p.last_read || p.ai_chapter)
@@ -767,10 +781,11 @@ document
 document
   .querySelectorAll(".close")
   .forEach((b) => (b.onclick = () => b.closest("dialog").close()));
-$("#full").onclick = () =>
-  document.fullscreenElement
-    ? document.exitFullscreen()
-    : document.documentElement.requestFullscreen();
+if ($("#full"))
+  $("#full").onclick = () =>
+    document.fullscreenElement
+      ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen();
 window.onmessage = (e) => {
   if (
     e.origin === location.origin &&
@@ -780,11 +795,14 @@ window.onmessage = (e) => {
     go(e.data.study);
 };
 const main = $("main");
-main.scrollLeft = (main.scrollWidth - main.clientWidth) / 2;
-main.scrollTop = (main.scrollHeight - main.clientHeight) / 2;
-refresh().then(() => {
-  if (location.hash) go(location.hash.slice(1));
-});
+if (!$("#room")) main.scrollLeft = (main.scrollWidth - main.clientWidth) / 2;
+if (!$("#room")) main.scrollTop = (main.scrollHeight - main.clientHeight) / 2;
+function enterStudy() {
+  return refresh().then(() => {
+    if (location.hash) go(location.hash.slice(1));
+  });
+}
+if (!$("#room")) enterStudy();
 setInterval(() => {
   if (
     !document.hidden &&

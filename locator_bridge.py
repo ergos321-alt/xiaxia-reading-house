@@ -325,6 +325,17 @@ def map_engine_selection(book_id: UUID, locator: dict[str, Any]) -> dict[str, An
         raise LocatorBridgeError("locator_mapping_missing", "所选文字为空", 422)
     _validate_browser_truth(locator, chapter, bridge, quote)
     match = _unique_match(chapter["normalized_text"], quote, before, after)
+    # Only use a browser offset when both full text streams coincide.
+    # A quote or CFI alone cannot disambiguate identical passages.
+    offset = locator.get("original_start", text.get("original_start"))
+    if (type(offset) is int and offset >= 0 and
+            chapter["normalized_text"] == chapter["original_text"]):
+        original = chapter["original_text"]
+        end = offset + len(quote)
+        if (original[offset:end] == quote
+                and normalize_text_v1(original[:offset]).endswith(before)
+                and normalize_text_v1(original[end:]).startswith(after)):
+            match = (offset, end)
     if match is None:
         code = "locator_mapping_ambiguous" if _count_occurrences(chapter["normalized_text"], quote) > 1 else "locator_mapping_missing"
         _log_mapping(book_id, None, "user_annotation", book["source_sha256"], href, "failed", started, code)
@@ -395,6 +406,8 @@ def _legacy_seed_from_payload(bridge: dict[str, Any], record: dict[str, Any], so
         normalize_text_v1(record.get("prefix_text") or ""),
         normalize_text_v1(record.get("suffix_text") or ""),
     )
+    if chapter["original_text"] == chapter["normalized_text"] and actual == quote:
+        original_match = start, end
     if original_match is None:
         raise LocatorBridgeError("locator_mapping_ambiguous", "原始 EPUB 中无法唯一定位这处文字", 422)
     original_start, original_end = original_match

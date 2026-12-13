@@ -1,0 +1,628 @@
+body.leaf {
+  --rule: color-mix(in srgb, var(--ink) 22%, transparent);
+  --accent-dark: var(--leaf-zhang);
+  --user-ink: var(--leaf-zhang);
+  --xiaxia-ink: var(--leaf-xia);
+  --cap: calc(53px + env(safe-area-inset-top));
+  --base: calc(40px + env(safe-area-inset-bottom));
+  margin: 0;
+  padding: 0;
+}
+.leaf ::selection {
+  background: var(--leaf-selection);
+}
+body.leaf .reader-shell {
+  width: var(--leaf-width);
+  margin: 0 0 0 var(--start);
+  padding: var(--cap) var(--edge) var(--base);
+  box-sizing: border-box;
+}
+body.leaf:is(.reader-paginated, .foliate-reader-page) .reader-shell {
+  height: 100dvh;
+}
+body.leaf.reader-paginated #chapter-content {
+  column-width: auto;
+  column-count: var(--cols);
+  column-gap: 40px;
+  padding: 0;
+  orphans: 1;
+  widows: 1;
+}
+.leaf .chapter-content p {
+  orphans: 1;
+  widows: 1;
+  text-indent: 2em;
+}
+.leaf .chapter-content :is(mark, .reader-highlight, .xiaxia-thought-highlight) {
+  color: inherit;
+  background: none;
+  box-shadow: none;
+  text-decoration: underline var(--leaf-zhang);
+  text-underline-offset: 4px;
+}
+.leaf .chapter-content .xiaxia-thought-highlight {
+  text-decoration-color: var(--leaf-xia);
+}
+.leaf .chapter-content img {
+  max-height: 75dvh;
+  object-fit: contain;
+}
+.leaf .reader-toolbar,
+.leaf .leaf-tools {
+  display: none;
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 58;
+  background: var(--paper);
+  color: var(--ink);
+  border-bottom: 1px solid var(--rule);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.leaf .reader-toolbar:focus-within,
+.leaf.tools .reader-toolbar {
+  display: grid;
+}
+.leaf .reader-heading {
+  opacity: 0;
+}
+.leaf .reader-toolbar .icon-button {
+  color: inherit;
+}
+.leaf .reader-back {
+  width: 90px;
+  white-space: nowrap;
+  font-size: 16px;
+}
+.leaf .reader-back:after {
+  content: " 书架";
+}
+.leaf .reader-progress,
+.leaf .chapter-navigation {
+  display: none !important;
+}
+.leaf.tools .leaf-tools {
+  display: block;
+  inset: auto 0 0;
+  padding: 10px max(20px, calc((100vw - 540px) / 2))
+    calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rule);
+}
+.leaf-tools > div,
+.running,
+.folio,
+.write,
+.swatches {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.leaf-tools > div {
+  padding: 7px 0;
+}
+.leaf-tools > div:first-child {
+  padding-bottom: 18px;
+  background: linear-gradient(
+      to right,
+      var(--leaf-zhang) var(--read),
+      var(--rule) var(--read)
+    )
+    bottom/100% 2px no-repeat;
+}
+.leaf-tools button,
+.running :is(select, button),
+.leaf #marginalia button,
+.leaf #discussion button {
+  background: transparent;
+  border: 0;
+  color: var(--leaf-zhang);
+  font: inherit;
+  cursor: pointer;
+  padding: 6px 4px;
+  margin: 0;
+  max-width: none;
+}
+.running,
+.folio {
+  position: fixed;
+  z-index: 27;
+  left: calc(var(--start) + var(--edge));
+  width: calc(var(--leaf-width) - 2 * var(--edge));
+  height: var(--cap);
+  top: 0;
+  font: 14px/1.5 serif;
+  color: var(--leaf-note);
+  background: var(--paper);
+}
+.running span,
+.folio span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 49%;
+}
+.running select,
+.running button {
+  display: none;
+}
+.running span:nth-child(2) {
+  margin-left: auto;
+}
+.folio {
+  top: auto;
+  bottom: 0;
+  height: var(--base);
+  pointer-events: none;
+}
+.leaf .page-turn:not([hidden]) {
+  display: block;
+  position: fixed;
+  top: var(--cap);
+  bottom: var(--base);
+  height: auto;
+  width: 22px;
+  z-index: 22;
+  background: none;
+  border: none;
+  color: transparent;
+  padding: 0;
+}
+.leaf .page-turn-next {
+  right: calc(100% - var(--start) - var(--leaf-width)) !important;
+}
+.leaf .page-turn-previous {
+  left: var(--start) !important;
+}
+.leaf .page-status {
+  display: none !important;
+}
+.leaf #marginalia {
+  position: fixed;
+  inset: 0 auto 0 calc(var(--start) + var(--leaf-width) + 12px);
+  height: 100dvh;
+  max-height: 100dvh;
+  width: var(--rail);
+  padding: 0;
+  background: none;
+  color: var(--ink);
+  overflow: visible;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  font: 15px/1.6 serif;
+}
+.entry {
+  position: absolute;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.entry strong,
+.leaf #marginalia .entry button {
+  color: var(--author);
+  font: 600 13px/1.6 serif;
+  margin-right: 12px;
+}
+.entry p {
+  margin: 2px 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.entry p.full {
+  display: block;
+  max-height: 30dvh;
+  overflow: auto;
+}
+.entry:before {
+  content: "";
+  position: absolute;
+  right: calc(100% + 6px);
+  top: min(10px, var(--stem));
+  width: 24px;
+  border-top: 1px solid var(--author);
+  height: max(0px, calc(10px - var(--stem)));
+  border-right: 1px solid var(--author);
+  opacity: 0.7;
+}
+.leaf #marginalia.listing {
+  overflow: auto;
+  padding: 58px 0;
+}
+.listing .entry {
+  position: static;
+  margin: 12px 0;
+}
+.listing .entry:before {
+  display: none;
+}
+.overflow {
+  position: absolute;
+  bottom: 32px;
+}
+.leaf
+  :is(
+    #paper-dialog,
+    #annotation-dialog,
+    #note-dialog,
+    .toc-drawer,
+    .reader-menu,
+    .selection-menu,
+    .footnote-dialog
+  ) {
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: none;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  transform: none;
+}
+.leaf
+  :is(
+    #paper-dialog,
+    #annotation-dialog,
+    .toc-drawer,
+    .reader-menu,
+    .selection-menu,
+    #note-dialog
+  )
+  :is(
+    h2,
+    h3,
+    p,
+    button,
+    textarea,
+    select,
+    blockquote,
+    .dialog-heading,
+    .eyebrow,
+    .reader-menu-item
+  ) {
+  color: inherit;
+  background: var(--paper);
+  box-shadow: none;
+}
+.leaf #paper-dialog {
+  font-size: 15px;
+}
+.leaf #paper-dialog > button:first-of-type {
+  float: right;
+}
+.leaf #paper-dialog label {
+  margin: 12px 0;
+}
+.leaf #paper-dialog input {
+  accent-color: var(--leaf-zhang);
+}
+.leaf #paper-dialog h3,
+.leaf #annotation-kind {
+  color: var(--leaf-zhang);
+  font-size: 17px;
+  margin: 6px 0;
+}
+.leaf #annotation-dialog {
+  position: fixed;
+  inset: 10% 4% auto auto;
+  width: min(370px, 92vw);
+  height: auto;
+  max-height: 75dvh;
+  margin: 0;
+  overflow: auto;
+}
+.leaf #annotation-dialog form {
+  padding: 16px;
+  min-height: 0;
+}
+.leaf #annotation-dialog .dialog-heading {
+  margin: 0;
+  padding: 0;
+  position: static;
+}
+.leaf #annotation-dialog blockquote {
+  font-size: 14px;
+  color: var(--leaf-note);
+  margin: 8px 0;
+  padding: 0;
+  max-height: 4.5em;
+  overflow: auto;
+}
+.leaf #annotation-dialog section {
+  margin: 8px 0;
+  border: 0;
+  padding: 0;
+}
+.leaf #annotation-dialog h3 {
+  color: var(--leaf-zhang);
+}
+.leaf
+  #annotation-dialog
+  :is(#xiaxia-thought-section, #xiaxia-reply-section)
+  h3 {
+  color: var(--leaf-xia);
+}
+.leaf #discussion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 14px;
+}
+#discussion .write {
+  order: 5;
+  width: 100%;
+  border-top: 1px solid var(--rule);
+  padding-top: 8px;
+}
+.write textarea {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  resize: vertical;
+  font: inherit;
+}
+#discussion p {
+  width: 100%;
+  margin: 5px 0;
+}
+.leaf dialog::backdrop {
+  background: #1915100b;
+  backdrop-filter: none;
+}
+.leaf .toc-drawer:not(.open) {
+  visibility: hidden;
+}
+.leaf .toc-drawer.open {
+  transform: none;
+  overflow: auto;
+}
+.leaf .toc-drawer button.current {
+  color: var(--leaf-zhang);
+  font-weight: bold;
+}
+.leaf .selection-menu {
+  border-radius: 12px;
+  padding: 4px;
+  rotate: none;
+}
+@media (min-width: 740px) {
+  .running select,
+  .running button {
+    display: block;
+  }
+  .with-rail .running {
+    width: calc(var(--leaf-width) + var(--rail) - var(--edge));
+  }
+  .with-rail .running button {
+    margin-right: auto;
+    order: 4;
+  }
+  .with-rail .running select {
+    margin-left: 30px;
+  }
+  .leaf.with-rail #annotation-dialog {
+    left: calc(var(--start) + var(--leaf-width));
+    right: auto;
+    width: calc(var(--rail) + 30px);
+  }
+}
+@media (max-width: 739px) {
+  .leaf :is(#annotation-dialog, #paper-dialog, .toc-drawer.open, #note-dialog) {
+    inset: auto 0 0;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    max-height: 64dvh;
+    margin: 0;
+    border-radius: 16px 16px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .leaf #annotation-dialog {
+    max-height: 32dvh;
+  }
+  .leaf #paper-dialog {
+    padding: 16px 23px;
+  }
+  .leaf .toc-drawer.open {
+    max-height: 50dvh;
+    padding: 14px 23px;
+  }
+  .leaf #annotation-dialog:has(textarea:focus) {
+    max-height: 55dvh;
+  }
+}
+.leaf .leaf-dots button {
+  position: fixed;
+  right: 0;
+  transform: translateY(-50%);
+  width: 21px;
+  height: 26px;
+  z-index: 29;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.leaf-dots button:after {
+  content: "";
+  display: inline-block;
+  border-radius: 50%;
+  background: currentColor;
+  width: 7px;
+  height: 7px;
+}
+.leaf .leaf-tools button:disabled {
+  opacity: 0.5;
+}
+.leaf.tools .leaf-dots {
+  display: none;
+}
+.leaf #marginalia[hidden] {
+  display: none;
+}
+.leaf .reader-shell .page-turn[hidden] {
+  display: none;
+}
+.leaf .reader-toolbar {
+  grid-template-columns: max-content 1fr max-content max-content;
+}
+.leaf a.reader-back {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.leaf .leaf-save,
+.leaf .toc-header button,
+.bookmarks button {
+  padding: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--leaf-zhang);
+  font: inherit;
+}
+.leaf .toc-header {
+  background: var(--paper);
+}
+.leaf .toc-header h2 {
+  font-size: 18px;
+}
+.leaf .toc-header #toc-close {
+  order: 4;
+}
+.leaf .bookmarks div {
+  display: flex;
+  justify-content: space-between;
+}
+.leaf #paper-dialog h3 button {
+  float: right;
+}
+.leaf #paper-dialog > button {
+  margin-top: 12px;
+  color: var(--leaf-zhang);
+  border: 1px solid var(--rule);
+}
+.leaf #paper-dialog summary {
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--leaf-note);
+}
+.leaf #annotation-dialog[open] {
+  display: block;
+}
+.leaf #annotation-dialog #discussion {
+  margin-top: 10px;
+}
+.leaf #annotation-dialog h3 {
+  display: inline;
+  margin-right: 12px;
+}
+.leaf #annotation-dialog section p {
+  display: inline;
+}
+.leaf #annotation-dialog .write {
+  position: sticky;
+  bottom: 0;
+  background: var(--paper);
+}
+.leaf #trace-actions-menu > button {
+  display: block;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+}
+.leaf #annotation-dialog .trace-actions-menu {
+  background: var(--paper);
+  color: var(--ink);
+}
+.leaf #annotation-dialog blockquote {
+  max-height: 2.6em;
+}
+.leaf .running,
+.leaf .folio {
+  font-family: SimSun, serif;
+}
+@media (max-width: 739px) {
+  .leaf #annotation-dialog {
+    max-height: 31dvh;
+    min-height: 27dvh;
+  }
+  .leaf #paper-dialog label {
+    margin: 6px 0;
+  }
+}
+.leaf-dots button:not(:empty):after {
+  display: none;
+}
+.leaf .trace-picker {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  color: var(--ink);
+  width: min(90%, 400px);
+  max-height: 60vh;
+  border-radius: 14px;
+}
+.trace-picker button {
+  background: none;
+  color: inherit;
+  display: block;
+  padding: 12px;
+  overflow-wrap: anywhere;
+  text-align: left;
+  border: none;
+}
+body.leaf #chapter-thoughts {
+  display: none !important;
+}
+.leaf .folio button {
+  pointer-events: auto;
+  background: none;
+  border: 0;
+  padding: 8px;
+  color: var(--leaf-xia);
+}
+.leaf #reader-menu,
+.leaf #reader-menu .reader-menu-item,
+.leaf #reader-menu .font-button {
+  background: var(--paper);
+  color: var(--ink);
+}
+.leaf .chapter-content :is(h1, h2, h3, h4) {
+  color: var(--leaf-title);
+}
+.leaf #paper-dialog details[open] {
+  padding: 10px 0;
+}
+.leaf .reader-toolbar #reader-menu-button {
+  grid-column: 4;
+  grid-row: 1;
+}
+.leaf .reader-toolbar .leaf-save {
+  grid-column: 3;
+  grid-row: 1;
+}
+.leaf #annotation-dialog .dialog-heading {
+  border: 0;
+}
+.leaf.foliate-reader-page #page-status:not([hidden]) {
+  display: block !important;
+  position: fixed;
+  inset: auto auto 42px 50%;
+  transform: translateX(-50%);
+  z-index: 85;
+  padding: 6px 14px;
+  max-width: 90vw;
+  opacity: 1;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  pointer-events: none;
+}
+.leaf:has(#annotation-dialog[open]) #marginalia .entry:not(.current-trace) {
+  visibility: hidden;
+}
+.leaf .selection-pencil {
+  display: none;
+}
+#turn-surface{position:fixed;pointer-events:none;z-index:38}
+.turning :is(#marginalia,.leaf-dots,.leaf-tools,.reader-toolbar){visibility:hidden}
+.turn-mode .page-turn{touch-action:none}
+.turn-notice{position:fixed;bottom:5vh;left:50%;transform:translateX(-50%);z-index:100;background:var(--paper);color:var(--ink);padding:8px 14px;border:1px solid var(--rule);border-radius:14px}

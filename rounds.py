@@ -32,9 +32,10 @@ def checkpoint(book, who, data, field="progress", chapter=None):
             "insert into study_rounds(round_id,owner,book_id) values(%s,%s,%s) on conflict do nothing",
             (key, who, book),
         )
+        other = "publication" if field == "progress" else "progress"
         c.execute(
-            f"update study_rounds set {field}=%s,updated_at=now() where round_id=%s and owner=%s",
-            (Jsonb(data), key, who),
+            f"update study_rounds set {field}=%s, {other}={other}-'_latest'::text, updated_at=now() where round_id=%s and owner=%s",
+            (Jsonb({**data, "_latest": True}), key, who),
         )
         if chapter:
             finish(c, key, who, book, chapter)

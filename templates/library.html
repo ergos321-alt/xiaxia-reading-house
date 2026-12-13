@@ -5,10 +5,38 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f3ecdf">
   <title>共读小屋 · 书架</title>
+  {% if wall %}
+  <link rel="stylesheet" href="/static/css/wall.css">
+  <link rel="preload" as="image" href="/study/shelf/back.webp">
+  <script src="/static/js/wall.js" defer></script>
+  {% else %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 <link rel="stylesheet" href="/static/css/shelf.css">
+  {% endif %}
 </head>
 <body class="library-page">
+  {% if wall %}
+<header class="head">
+  <div class="top">
+    <a href="/study" aria-label="返回共读小屋" class="back"></a>
+    <h1><button id="scope" title="切换或管理书架">共同书架</button></h1>
+    <button id="search">搜索</button><button id="filters">筛选</button><button id="grid">网格</button>
+  </div>
+  <nav id="shelves" aria-label="私人书架"></nav>
+</header>
+<main>
+  <div id="upload-status" role="status"></div>
+  <div id="bookshelf" aria-live="polite" aria-busy="true"></div>
+  <input id="book-file" type="file" accept=".epub,.txt" hidden>
+</main>
+<dialog id="arrange" aria-labelledby="heading"></dialog>
+<template id="filter-fields">
+  <label>书名或作者<input id="find" type="search" placeholder="书名、作者或分组"></label>
+  <label>范围<select id="range"></select></label>
+  <label>进度<select id="status"><option value="">全部</option><option>在读</option><option>想读</option><option>已读</option><option>搁置</option></select></label>
+  <label>排序<select id="order"><option>自定义</option><option>最近阅读</option><option>书名</option><option>作者</option></select></label>
+</template>
+  {% else %}
   <header class="site-header">
     <a href="/study" class="text-button">⌂　共读小屋</a>
     <div class="header-actions">
@@ -62,6 +90,7 @@
     </article>
   </template>
 
+  {% endif %}
   <dialog id="book-edit-dialog" class="book-edit-dialog">
     <form id="book-edit-form">
       <div class="dialog-heading">

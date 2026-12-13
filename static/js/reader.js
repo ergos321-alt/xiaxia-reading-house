@@ -64,7 +64,7 @@
     progress: null,
     loaded: false,
     fontSize: Number(localStorage.getItem("xiaxia-reader-font-size")) || 19,
-    mode: localStorage.getItem("xiaxia-reader-mode") === "paginated" ? "paginated" : "scroll",
+    mode: (localStorage.getItem("xiaxia-reader-mode") || (window.leaf && "paginated")) === "paginated" ? "paginated" : "scroll",
     pageIndex: 0,
     pageCount: 1,
     menuInteracting: false,
@@ -715,6 +715,7 @@
       body.style.removeProperty("--reader-viewport-height");
       content.style.removeProperty("--reader-column-width");
       content.style.removeProperty("--pagination-height");
+      if (window.leaf) content.style.removeProperty("margin-top");
       state.pageCount = 1;
       state.pageIndex = 0;
       content.scrollLeft = 0;
@@ -729,6 +730,7 @@
     const viewportTop = visual?.offsetTop || 0;
     body.style.setProperty("--reader-viewport-height", `${viewportHeight}px`);
     await nextFrame(1);
+    if(window.leaf) content.style.marginTop="0px";
     const shellRect = readerShell.getBoundingClientRect();
     const contentRect = content.getBoundingClientRect();
     const shellStyle = getComputedStyle(readerShell);
@@ -740,7 +742,10 @@
       shellPaddingBottom: Number.parseFloat(shellStyle.paddingBottom) || 0,
       guard: 10,
     });
-    content.style.setProperty("--pagination-height", `${availableHeight}px`);
+    const line = parseFloat(getComputedStyle(content).lineHeight);
+    const fit = window.leaf && line ? Math.floor((availableHeight+10)/line)*line : availableHeight;
+    content.style.setProperty("--pagination-height", `${fit}px`);
+    if(window.leaf) content.style.marginTop = Math.max(0,(availableHeight+10-fit)/2)+"px";
     content.style.setProperty("--reader-column-width", `${Math.floor(contentRect.width)}px`);
     await nextFrame(2);
     const gap = pageGap();
@@ -758,7 +763,7 @@
     if (state.mode !== "paginated") return;
     state.pageIndex = utils.clamp(index, 0, state.pageCount - 1);
     const left = state.pageIndex * (content.clientWidth + pageGap());
-    if (behavior === "auto" || document.documentElement.classList.contains("curl")) content.scrollTo({left,behavior:"instant"});
+    if (behavior === "auto" || window.turnController?.committing || matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("curl")) content.scrollTo({left,behavior:"instant"});
     else content.scrollTo({ left, top: 0, behavior });
     updatePageControls();
     if (announce) showPageStatus();
@@ -1302,9 +1307,11 @@
   window.addEventListener("pagehide", () => saveProgress(true));
 
   hideSelectionMenu();
+  window.leaf?.source(()=>[...state.annotations,...state.thoughts].map(r=>({r,x:state.thoughts.includes(r)})));
   window.openMark=r=>r.content||r.studyHighlight?openThought(r.id):openAnnotation(r.id);
   window.turnPaper=dir=>turnPage(dir>0?"next":"previous");
   window.flushRound=()=>saveProgress(true);
+  window.currentBlock=()=>firstVisibleBlock()?.dataset.blockId;
   window.currentChapter=()=>state.chapters[state.currentIndex]?.id;
   initialize();
 })();

@@ -34,6 +34,14 @@ def verify(application):
                 with Image.open(io.BytesIO(raw)) as image:
                     image.load()
         print("Study check: web and art passed", flush=True)
+        stage = "r2"
+        from r2_assets import DIGESTS
+        for key in DIGESTS:
+            get("/study/" + key)
+        from editions import render
+        for key in ("photo","calendar","almanac"):
+            render(key, "R2", None, "", "", "2026-12-14", [], None)
+        print("Study check: R2 private layers and PNG passed", flush=True)
         stage = "covers"
         books = get("/api/books").get_json()["books"]
         for book in books:
