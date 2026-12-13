@@ -130,7 +130,7 @@
     for (const r of state.states) {
       para(
         box,
-        (r.owner === "user" ? "🐶" : "🐱") +
+        (r.owner === "user" ? "张先生" : "林知夏") +
           " 已确认 " +
           r.completed.length +
           " 章 " +
@@ -143,7 +143,7 @@
     if (publication)
       chapter = state.states.find((s) => s.owner === "user")?.publication
         ?.chapter_id;
-    if (chapter)
+    if (chapter && !state.states.find(r=>r.owner==="user")?.completed.includes(chapter))
       button(box, "确认本章已读", async () => {
         await memory({ chapter_id: chapter, publication });
         window.roundPanel();

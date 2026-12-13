@@ -66,6 +66,13 @@
     document.querySelector("#memory-book-title").textContent = data.book.title;
     document.querySelector("#memory-book-author").textContent = data.book.author || "";
     document.title = `${data.book.title} · 读完以后`;
+    const metrics=document.getElementById("finish-count")
+    metrics.textContent=(data.shared_stops.count||0)+" 处共同停留 · "+(data.timeline||[]).length+" 条时间记录"
+    api("/api/books").then(({books})=>{
+      const book=books.find(x=>x.id===bookId)
+      const cover=document.getElementById("finish-cover")
+      if(book?.cover_url){cover.src=book.cover_url;cover.hidden=false}
+    }).catch(()=>{})
     renderCompletion(data.completion, data.stamp, data.memory_state);
     renderReflections(data.reflections);
     if(JSON.parse(localStorage.getItem('study-paper')||'{}').spoilers==='开启')data.shared_stops={preview:[],count:0};
@@ -231,7 +238,14 @@
       const data = await api(`/api/books/${bookId}/back-cover`);
       state.data = data;
       renderReflections(data.reflections);
-      renderCompletion(data.completion, data.stamp, data.memory_state);
+      const metrics=document.getElementById("finish-count")
+    metrics.textContent=(data.shared_stops.count||0)+" 处共同停留 · "+(data.timeline||[]).length+" 条时间记录"
+    api("/api/books").then(({books})=>{
+      const book=books.find(x=>x.id===bookId)
+      const cover=document.getElementById("finish-cover")
+      if(book?.cover_url){cover.src=book.cover_url;cover.hidden=false}
+    }).catch(()=>{})
+    renderCompletion(data.completion, data.stamp, data.memory_state);
     } catch (error) {
       showToast(error.message);
     }

@@ -44,6 +44,15 @@ def verify(application):
         print("Study check: R2 private layers and PNG passed", flush=True)
         stage = "covers"
         books = get("/api/books").get_json()["books"]
+        stage = "life"
+        if b"/static/js/life.js" not in get("/study").data:
+            raise RuntimeError()
+        for kind in ("letter","journal","collection","note","music","excerpt","round"):
+            get("/api/study?kind="+kind+"&limit=1")
+        for book in books:
+            get("/api/study/history/"+str(book["id"]))
+        print("Study check: life pages and history passed",flush=True)
+        stage = "covers"
         for book in books:
             url = book.get("cover_url")
             if url:

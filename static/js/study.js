@@ -372,6 +372,8 @@ async function go(route) {
   current = kind;
   player.hidden = kind !== "music";
   if (!Object.hasOwn(names, kind)) return;
+  panel.classList.remove("life")
+  if (window.life?.pages[kind] && !book) return life.show(kind)
   const root = dialog(panel, names[kind]);
   if (kind === "room") return settings(root);
   if (kind === "menu") {
@@ -582,6 +584,7 @@ function card(list, r) {
   });
 }
 function edit(kind, r, book, parent) {
+  editor.dataset.kind=kind;
   const root = dialog(editor, names[kind]),
     d = r?.data || {};
   const title = field(root, kind === "wish" ? "书名" : "标题", d.title),
@@ -593,6 +596,7 @@ function edit(kind, r, book, parent) {
       "area",
     );
   const fields = {};
+  if(kind==="collection")fields.category=field(root,"分类",d.category|| (d.audio?"track":d.media?"photo":"text"),[["文字","text"],["摘句","quote"],["照片","photo"],["绘画","art"],["音乐","track"],["纪念物","object"]])
   if (kind !== "letter") {
     if (kind === "round") {
       fields.shared = field(root, "共同重读", d.shared, null, "checkbox");
@@ -649,6 +653,8 @@ function edit(kind, r, book, parent) {
         ? "audio/mpeg,audio/wav"
         : "image/png,image/jpeg,image/webp";
   }
+  const cover=kind==="music"?field(root,"封套图片","",null,"file"):null
+  if(cover)cover.accept="image/jpeg,image/png,image/webp"
   const blocks = structuredClone(d.blocks || []);
   if (kind === "journal") {
     if (track && audio.played.length)
@@ -656,7 +662,7 @@ function edit(kind, r, book, parent) {
         blocks.push({ id: track.id, heard: true });
         update();
       });
-    fields.date = field(root, "日期", d.date, null, "date");
+    fields.date = field(root, "日期", d.date || new Intl.DateTimeFormat("sv-SE").format(new Date()), null, "date");
     const ref = field(root, "插入引用", "", [
       ["选择内容", ""],
       ...records
@@ -675,7 +681,8 @@ function edit(kind, r, book, parent) {
       wrap.replaceChildren();
       blocks.forEach((b, i) => {
         const row = el(wrap, "div");
-        if (b.id)
+        if(b.media)el(row,'img',null,{src:media(b.media)})
+        else if (b.id)
           el(
             row,
             "span",
@@ -694,6 +701,9 @@ function edit(kind, r, book, parent) {
         });
       });
     }
+    const addImage=field(root,"插入照片", "",null,"file")
+    addImage.accept="image/jpeg,image/webp,image/png"
+    addImage.onchange=async()=>{if(!addImage.files.length)return;const fd=new FormData();fd.append("file",addImage.files[0]);const m=await api("study/media",fd);blocks.push({media:m.id});addImage.value="";update()}
     btn(root, "＋ 引用", () => {
       if (ref.value) blocks.push({ id: ref.value });
       update();
@@ -718,6 +728,7 @@ function edit(kind, r, book, parent) {
               ? Number(f.value)
               : f.value;
       if (kind === "journal") data.blocks = blocks;
+      if(cover?.files.length){const fd=new FormData();fd.append("file",cover.files[0]);data.cover=(await api("study/media",fd)).id}
       if (file?.files.length) {
         const fd = new FormData();
         fd.append("file", file.files[0]);
@@ -754,7 +765,7 @@ function step(n) {
       queue[
         shuffle
           ? Math.floor(Math.random() * queue.length)
-          : (queue.indexOf(track) + n + queue.length) % queue.length
+          : (queue.findIndex(t=>t.id===track.id) + n + queue.length) % queue.length
       ],
     );
   else message("先选择一首曲目");

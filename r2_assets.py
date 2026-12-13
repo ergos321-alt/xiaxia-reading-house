@@ -4,6 +4,9 @@ from functools import lru_cache
 import database as db
 
 DIGESTS = {
+    "r2/stationery.webp": "105ce4b904eac21c361a5794a4a3c3602f876bffb0ffdeed51b54547af35c72e",
+    "r2/ruled.webp": "9efd4f127643b1c5085d6554e3fa75fde0c433d8810a02d62f7f7ac61dfbc3ad",
+    "r2/envelope.webp": "940479f2db89e72eba0e1c9a9410884edadba390f378bd4c98843fd4e4f8a2a5",
     "r2/arm.webp": "49d647358f92b1e448c06a075a8cc04dd055f8a4eca2cefcc395e3b15f77185a",
     "r2/autumn.webp": "20e225869c03dd08f14875bd156a39726d976c45dda52db1640c892ca1f5cbbb",
     "r2/bed.webp": "5a00d1a1dcaed2dc199b330532cbce1bf0d560a1d9fd58d12f248c94e470665c",

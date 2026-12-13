@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#efe5d4">
   <title>读完以后 · 共读小屋</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<link rel="stylesheet" href="/static/css/life.css">
 </head>
 <body class="after-reading-page" data-book-id="{{ book_id }}">
   <header class="memory-page-header">
@@ -25,7 +26,14 @@
 
     <div id="memory-content" hidden>
       <section class="back-cover-leaf" aria-labelledby="memory-book-title">
-        <div class="back-cover-heading">
+        <div class="finale">
+        <h2>读到了最后一页</h2>
+        <img id="finish-cover" alt="" hidden>
+        <p id="finish-count"></p>
+        <a href="#reflections-title">写一段封底寄语</a>
+        <a href="/study#round">重读记录</a>
+        <a href="/study">先回小屋</a>
+        </div><div class="back-cover-heading">
           <div>
             <p class="memory-kicker">我们读完这本书以后</p>
             <h1 id="memory-book-title"></h1>
@@ -33,7 +41,7 @@
           </div>
           <div id="reading-stamp" class="reading-stamp" hidden aria-label="共读完成印章">
             <span>一起读过</span>
-            <b>🐶 × 🐱</b>
+            <b>张先生 × 知夏</b>
             <small id="stamp-month"></small>
           </div>
         </div>

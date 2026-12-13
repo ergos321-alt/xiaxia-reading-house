@@ -1,0 +1,524 @@
+#panel.life {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  box-sizing: border-box;
+  padding: 0 5vw 8vh;
+  border: none;
+  border-radius: 0;
+  background: #faf6ee;
+  color: #302f29;
+  overflow: auto;
+  font:
+    17px/1.8 Georgia,
+    "Songti SC",
+    serif;
+}
+#panel.life > section {
+  max-width: 1050px;
+  margin: auto;
+}
+#panel.life .close {
+  display: none;
+}
+#panel.life :is(button, a),
+#editor button {
+  background: none;
+  color: #38594f;
+  border: 0;
+  font: inherit;
+  font-size: 0.92em;
+  padding: 5px 9px;
+  margin: 0;
+  cursor: pointer;
+}
+#panel.life button:hover,
+#panel.life .active,
+#editor button:hover {
+  background: #38594f12;
+}
+#panel.life .deep,
+#editor section > button:last-child {
+  background: #38594f;
+  color: white;
+  border-radius: 28px;
+  padding: 8px 24px;
+}
+.lifeHead,
+.lifeBar,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 1em 0;
+}
+.lifeHead {
+  justify-content: space-between;
+  border-bottom: 1px solid #ccbfa8;
+  padding: 10px 0;
+  margin-top: 0;
+}
+#panel.life h2 {
+  font:
+    bold clamp(25px, 3vw, 38px)/1.35 Georgia,
+    serif;
+  margin: 0.9em 0 0.25em;
+}
+.lifeBar input {
+  min-width: 100px;
+  width: 32%;
+}
+#panel.life input,
+#panel.life select {
+  font: 15px/1.5 sans-serif;
+  color: inherit;
+  border-radius: 4px;
+}
+#panel.life .cabinet,
+#panel.life .inventory {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  padding: 0 4%;
+  background: url("/study/shelf/back.webp") center/cover;
+}
+#panel.life .inventory {
+  background: none;
+}
+#panel.life :is(.inventory, .cabinet) button {
+  width: 100%;
+  height: clamp(168px, 26vw, 265px);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  border-radius: 0;
+  padding: 12% 6% 0;
+}
+#panel.life .cabinet button {
+  border-bottom: 12px ridge #815537;
+  box-shadow: 0 9px 6px -5px #36201172;
+}
+.cabinet small,
+.inventory small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cabinet img,
+.inventory img {
+  max-width: 95%;
+  max-height: 82%;
+  object-fit: contain;
+  filter: drop-shadow(3px 5px 3px #3f271933);
+}
+.treasure span,
+.pinned span {
+  background: #fff3d6;
+  padding: 10%;
+  overflow: hidden;
+  box-shadow: 2px 3px 7px #32231438;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#editor {
+  background: #faf6ee;
+  color: #382e25;
+  max-height: 88dvh;
+  overflow: auto;
+  padding: 32px 22px;
+}
+#editor :is(p, span, h2) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#editor img {
+  display: block;
+  margin: auto;
+  max-height: 48dvh;
+  max-width: 100%;
+  cursor: zoom-in;
+}
+#editor img.fullPhoto {
+  max-height: none;
+  cursor: zoom-out;
+}
+#editor textarea {
+  width: 100%;
+  min-height: 100px;
+}
+#editor .revision {
+  border-bottom: 1px solid #dacbb3;
+}
+.cork {
+  position: relative;
+  aspect-ratio: 287/213;
+  background: url("/study/r2/board.webp") center/contain no-repeat;
+  max-width: 850px;
+  margin: auto;
+}
+#panel.life .pinned {
+  position: absolute;
+  width: 23%;
+  height: 31%;
+  touch-action: none;
+  padding: 0;
+  cursor: move;
+  box-shadow: 2px 4px 9px #24160966;
+  background: #f9edcf;
+  border-radius: 0;
+  font-size: clamp(12px, 1.7vw, 21px);
+  overflow: hidden;
+  line-height: 1.5;
+}
+.pinned img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border: 5px solid white;
+  box-sizing: border-box;
+}
+.pinned span {
+  display: block;
+  height: 100%;
+}
+.pinned.selected {
+  outline: 2px dashed #fff9df;
+  outline-offset: 4px;
+  z-index: 1;
+}
+@media (max-width: 640px) {
+  #panel.life .cabinet {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #panel.life {
+    font-size: 15px;
+  }
+  .lifeBar {
+    gap: 3px;
+  }
+  #panel.life .inventory button {
+    height: 140px;
+  }
+}
+
+.journal,
+.post,
+.stationery {
+  max-width: 880px;
+  margin: 2em auto;
+}
+#panel.life .envelope {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 12% 24% 1fr;
+  align-items: center;
+  text-align: left;
+  gap: 3%;
+  padding: 24px 0;
+  border-bottom: 1px solid #e1dace;
+  border-radius: 0;
+}
+.envelope strong {
+  font: 34px Georgia;
+  color: #955644;
+  text-align: center;
+}
+.envelope img {
+  width: 100%;
+  transition: transform 180ms;
+  transform-origin: top;
+}
+.envelope.opening img {
+  transform: perspective(300px) rotateX(-75deg);
+}
+.summary small {
+  display: block;
+  color: #806e5c;
+}
+.summary {
+  overflow-wrap: anywhere;
+}
+.stationery,
+.ruled {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 5%;
+  line-height: 2.1;
+  background: #fbf1dc url(/study/r2/stationery.webp) center/100% 100%;
+  margin: 22px auto;
+}
+.stationery {
+  min-height: 48dvh;
+}
+.stationery div {
+  text-align: right;
+}
+.ruled {
+  background-image: url(/study/r2/ruled.webp);
+  background-size: 100% auto;
+  margin-bottom: 40px;
+}
+.ruled > small {
+  color: #974f40;
+}
+.ruled img {
+  display: block;
+  max-width: 100%;
+  max-height: 54vh;
+  object-fit: contain;
+  margin: 1em auto;
+}
+#panel.life .journalRef {
+  display: block;
+  text-align: left;
+  white-space: pre-wrap;
+  width: 100%;
+  border-left: 2px solid #c3ab83;
+  border-radius: 0;
+}
+.songLine:before {
+  content: "";
+  display: inline-block;
+  width: 48px;
+  height: 48px;
+  background: url(/study/r2/vinyl.webp) center/contain;
+  margin-right: 15px;
+  vertical-align: middle;
+}
+#editor[data-kind="write"] {
+  background: #fff4dc url(/study/r2/stationery.webp) center/cover;
+  width: min(750px, 94vw);
+}
+#editor[data-kind="write"] textarea {
+  min-height: 38dvh;
+  line-height: 2;
+}
+#editor[data-kind="write"] small {
+  display: block;
+}
+@media (prefers-reduced-motion: reduce) {
+  .envelope img {
+    transition: none;
+  }
+}
+
+.gallery {
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(10px, 2vw, 28px);
+}
+.column {
+  flex: 1;
+  min-width: 0;
+}
+#panel.life .print {
+  display: block;
+  width: 100%;
+  padding: 0;
+  margin-bottom: 18px;
+  box-shadow: 1px 4px 10px #38271829;
+}
+.print img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+#panel.life[open][data-page="music"] {
+  display: flex;
+  flex-direction: column;
+}
+#panel.life[data-page="music"] section {
+  display: contents;
+}
+#panel.life[data-page="music"] .lifeHead {
+  order: -3;
+}
+#panel.life[data-page="music"] section h2 {
+  display: block;
+  order: -2;
+}
+.life #player {
+  order: -1;
+  width: min(100%, 650px);
+  margin: 2vh auto;
+  text-align: center;
+}
+.life .song {
+  position: relative;
+  width: min(50vw, 40dvh);
+  aspect-ratio: 1;
+  margin: 12px auto 80px;
+  transform: translateX(-21%);
+}
+.life .song i {
+  position: absolute;
+  width: 96%;
+  height: 96%;
+  left: 45%;
+  background: url("/study/r2/vinyl.webp") center/contain;
+  box-shadow: 2px 6px 14px #2d211d55;
+}
+.life .song img {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  box-shadow: 2px 6px 15px #2d211d55;
+}
+.life .song strong {
+  position: absolute;
+  top: 106%;
+  left: 0;
+  width: 144%;
+  font-size: 1.23em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.playlist,
+.life[data-page="music"] section > .lifeBar {
+  max-width: 850px;
+  width: 100%;
+  margin: auto;
+}
+.playlist .lifeBar {
+  border-bottom: 1px solid #e0d7c7;
+}
+.playlist small {
+  margin-right: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .life .playing i {
+    animation: none;
+  }
+}
+
+.timeline {
+  max-width: 810px;
+  margin: 30px auto;
+  border-right: 1px solid #cabaa1;
+}
+.roundLine {
+  display: flex;
+  gap: 6%;
+  padding: 22px 2%;
+  position: relative;
+  border-bottom: 1px solid #e5dac7;
+}
+.roundLine:after {
+  content: "";
+  position: absolute;
+  top: 1em;
+  right: -6px;
+  width: 11px;
+  height: 11px;
+  background: #49685e;
+  border-radius: 50%;
+}
+.roundLine:first-child:after {
+  background: #9a4e42;
+}
+.roundLine strong {
+  font: clamp(28px, 4vw, 50px) Georgia;
+  color: #94483d;
+}
+.roundBody small {
+  display: block;
+  margin-top: 10px;
+  color: #77695d;
+}
+.finale {
+  text-align: center;
+  padding: 24px 0 40px;
+  color: #3b3025;
+}
+.finale img {
+  max-width: 72%;
+  max-height: 43dvh;
+  box-shadow: 3px 8px 14px #371e1429;
+}
+.finale a {
+  display: inline-block;
+  padding: 10px 16px;
+  margin: 5px;
+  color: #39564e;
+}
+.finale a:first-of-type {
+  color: #fff;
+  background: #38594f;
+  border-radius: 30px;
+}
+.after-reading-page .back-cover-leaf {
+  background: #faf5ea;
+  border: 0;
+  box-shadow: none;
+}
+.after-reading-page .back-cover-heading {
+  justify-content: center;
+  text-align: center;
+}
+
+#panel.life .cabinet {
+  padding: 0;
+  column-gap: 0;
+}
+#panel.life .cabinet button {
+  border-radius: 0;
+  border-bottom: 0;
+  box-shadow: none;
+  padding-bottom: 12px;
+  background: url(/study/shelf/ledge.webp) center bottom / 100% 14px no-repeat;
+}
+#panel.life .cabinet button:hover {
+  background-color: #fff2;
+}
+#panel.life .cabinet button small {
+  line-height: 1.5;
+}
+#panel.life .inventory button img {
+  min-height: 0;
+}
+#editor[data-kind="finish"] .finale {
+  padding-bottom: 0;
+}
+#editor[data-kind="finish"] img {
+  max-height: 32dvh;
+}
+#editor .actions button {
+  border-bottom: 1px solid #cdbfa6;
+}
+
+.after-reading-page [hidden] {
+  display: none !important;
+}
+#panel.life .cabinet {
+  grid-auto-rows: clamp(168px, 26vw, 265px);
+  background-image:
+    url("/study/shelf/ledge.webp"), url("/study/shelf/back.webp");
+  background-position: bottom, center;
+  background-size:
+    100% 14px,
+    cover;
+  background-repeat: no-repeat;
+}
+#panel.life .cabinet button {
+  background-size: 105% 14px;
+}
+#panel.life .cabinet button:focus-visible {
+  outline: 2px solid #38594f;
+  outline-offset: -3px;
+}
+#panel.life .lifeHead button {
+  min-height: 42px;
+}
+#panel.life .cork button {
+  touch-action: none;
+}

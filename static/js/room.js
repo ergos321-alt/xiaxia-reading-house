@@ -373,7 +373,7 @@
       );
     }
     if (key === "note") {
-      const note = type("note").find((r) => r.data.text || r.data.title);
+      const note = type("note").find((r) => !r.data.media && (r.data.text || r.data.title));
       if (note) {
         ctx.fillStyle = "#563b2f";
         ctx.font = "10px serif";
@@ -388,10 +388,21 @@
       }
     }
   }
+  function pinned(key){
+    if(key!=="photo"&&key!=="note")return
+    return type("note").find(r=>key==="photo"?r.data.media:!r.data.media&&(r.data.text||r.data.title))?.data.board
+  }
+  function placement(key,a){
+    const p=pinned(key),board=D.layers.find(row=>row[0]==="board")
+    if(!editing&&p&&board&&Number.isFinite(p.x)&&Number.isFinite(p.y)){
+      return [board[1]+board[3]*clamp(p.x,20,80)/100-a[1]-a[3]/2,board[2]+board[4]*clamp(p.y,28,72)/100-a[2]-a[4]/2]
+    }
+    return state.positions[kind][key] || [0,0]
+  }
   function rect(key) {
     const a = D.layers.find((l) => l[0] === key);
     if (!a) return;
-    const [dx, dy] = state.positions[kind][key] || [0, 0];
+    const [dx, dy] = placement(key,a);
     return [a[1] + dx, a[2] + dy, a[3], a[4]];
   }
   function render(snapshot = true) {
@@ -422,10 +433,10 @@
     for (const [key, a, b, w, h, source] of D.layers) {
       const host = source || key;
       if (key.endsWith("Glow") || state.stored.includes(host)) continue;
-      const [dx, dy] = state.positions[kind][host] || [0, 0],
+      const [dx, dy] = placement(host,[key,a,b,w,h]),
         x = a + dx,
         y = b + dy;
-      const angle = ((state.angles[host] || 0) * Math.PI) / 180;
+      const angle = (((!editing && pinned(host)?.angle) || state.angles[host] || 0) * Math.PI) / 180;
       if (angle) {
         const [left, top, width, height] = rect(host);
         const cx = left + width / 2,

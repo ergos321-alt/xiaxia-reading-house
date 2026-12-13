@@ -425,6 +425,11 @@ def save():
             and old["parent"] == parent
         ):
             return jsonify(item=old)
+        if (kind=="letter" and old and old["kind"]=="letter" and not expected
+                and old["author"]==who and old["parent"]==parent and old["book_id"]==book
+                and old["data"]["text"]==data["text"]
+                and old["data"].get("title","")==data.get("title","")):
+            return jsonify(item=old)
         if (old["version"] if old else 0) != expected:
             return jsonify(error="version_conflict", current=old), 409
         if old and (
@@ -679,3 +684,20 @@ def progress():
         books=rows,
         basis="用户为出版物定位或章节起点，知夏为章节起点，覆盖率仅按已完成章节正文字符计",
     )
+
+
+@bp.get("/api/study/history/<uuid:book>")
+@api_or_session_required
+def history(book):
+    # Summaries only. Reflections stay behind their original reveal checks.
+    rows = db.fetch_all(f"""
+        select v.id, v.author, v.data->'shared' as shared, v.archived,
+          (select min(created_at) from study_versions where id=v.id) as started,
+          s.owner, s.finished_at, s.updated_at, cardinality(s.completed) as chapters,
+          (select count(*) from study_trace_rounds t where t.round_id=v.id) as traces
+        from {LATEST}
+        left join study_rounds s on s.round_id=v.id and s.book_id=v.book_id
+        where v.kind='round' and v.book_id=%s
+        order by started desc,v.id,s.owner
+    """,(book,))
+    return jsonify(rounds=rows)

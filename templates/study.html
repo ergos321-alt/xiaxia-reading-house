@@ -12,6 +12,7 @@
     <script src="/static/js/studio.js" defer></script>
     {% if r2 %}
     <link rel="stylesheet" href="/static/css/room.css">
+    <link rel="stylesheet" href="/static/css/life.css">
     <link rel="preload" as="image" href="/study/r2/wide.webp" media="(min-aspect-ratio:1/1)">
     <link rel="preload" as="image" href="/study/r2/tall.webp" media="(max-aspect-ratio:999/1000) and (min-width:601px)">
     {% endif %}
@@ -70,6 +71,6 @@
     </dialog>
     <output role="alert"></output>
     <script src="/static/js/study.js" defer></script>
-    {% if r2 %}<script src="/static/js/room.js" defer></script>{% endif %}
+    {% if r2 %}<script src="/static/js/life.js" defer></script><script src="/static/js/room.js" defer></script>{% endif %}
   </body>
 </html>
