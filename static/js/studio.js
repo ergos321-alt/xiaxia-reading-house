@@ -16,7 +16,8 @@ window.studio = async function (source, book_id, old) {
     fields = {},
     file = form.querySelector("input"),
     id = old?.id || crypto.randomUUID();
-  let media = old?.data.media || null,
+  let temporary,
+    media = old?.data.media || null,
     timer,
     seq = 0;
   dialog.querySelector("header button").onclick = () => dialog.close();
@@ -110,8 +111,7 @@ window.studio = async function (source, book_id, old) {
   for (const f of families) {
     const b = document.createElement("button");
     b.type = "button";
-    b.innerHTML =
-      '<img src="/study/editions/' + f[1] + '.png" alt="">' + f[0];
+    b.innerHTML = '<img src="/study/editions/' + f[1] + '.png" alt="">' + f[0];
     b.onclick = () => {
       edition = edition === f[1] ? f[2] : f[1];
       preview();
@@ -161,6 +161,12 @@ window.studio = async function (source, book_id, old) {
     data: { ...old?.data, source, style: style(), media },
   });
   async function request(path, body) {
+    if (temporary && (path === "/preview" || body.kind === "excerpt")) {
+      const fd = new FormData();
+      fd.append("payload", JSON.stringify(body));
+      fd.append("temporary", temporary);
+      body = fd;
+    }
     const r = await fetch("/api/study" + path, {
       method: "POST",
       headers:
@@ -223,10 +229,9 @@ window.studio = async function (source, book_id, old) {
       seq++;
       save.disabled = true;
       url.removeAttribute("href");
-      msg.textContent = "上传中…";
-      const fd = new FormData();
-      fd.append("file", file.files[0]);
-      media = (await (await request("/media", fd)).json()).id;
+      temporary = file.files[0];
+      media = null;
+      msg.textContent = "仅作临时排版，未存入素材库";
       if (edition && !["photo", "frame"].includes(edition)) edition = "photo";
       preview();
     } catch (e) {
@@ -251,6 +256,13 @@ window.studio = async function (source, book_id, old) {
   };
   $("#preset").onclick = async () => {
     const title = prompt("模板名称");
+    if (title && temporary) {
+      const fd = new FormData();
+      fd.append("file", temporary);
+      fd.append("compact", "1");
+      media = (await (await request("/media", fd)).json()).id;
+      temporary = null;
+    }
     if (title)
       await request("", {
         kind: "template",
@@ -272,6 +284,7 @@ window.studio = async function (source, book_id, old) {
       tint = r.data.style?.tint || "";
       include.checked = !include.disabled && !!r.data.style?.notes;
       if (fields.notes.disabled) fields.notes.checked = false;
+      temporary = null;
       media = r.data.media;
       preview();
     };

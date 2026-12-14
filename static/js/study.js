@@ -530,9 +530,12 @@ function card(list, r) {
     return;
   }
   if (k === "excerpt") {
-    el(a, "a", "下载已保存 PNG", {
+    el(a, "a", "下载图片", {
       href: media(d.output),
-      download: "书摘.png",
+      download: d.format==="jpg"?"书摘.jpg":"书摘.png",
+    });
+    btn(a, "永久删除", async () => {
+      if(await eraseStudyImage("excerpt",r.id,r.version)){await refresh();go("excerpt")}
     });
     btn(a, "重编 / 导出", () => {
       panel.close();

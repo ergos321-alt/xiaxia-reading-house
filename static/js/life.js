@@ -65,7 +65,7 @@ window.life = (() => {
         ),
       );
     if (d.output)
-      el(row, "a", "高清 PNG", { href: media(d.output), download: "书摘.png" });
+      el(row, "a", "下载图片", { href: media(d.output), download: d.format==="jpg"?"书摘.jpg":"书摘.png" });
     if (r.kind !== "excerpt") action("编辑", () => edit(r.kind, r));
     if (r.kind === "decor" && src && !r.archived)
       action("展示在相框", async () => {
@@ -121,6 +121,9 @@ window.life = (() => {
       back();
     });
     action("历史", () => history(r));
+    if(r.kind==="excerpt")action("永久删除",async()=>{
+      if(await eraseStudyImage("excerpt",r.id,r.version)){await window.refresh();back()}
+    })
   }
   function source(r) {
     const s = r.data.source;
@@ -154,7 +157,7 @@ window.life = (() => {
         );
         el(a, "h3", v.data.title);
         el(a, "p", v.data.text);
-        if (v.data.media && !v.data.audio) pic(a, media(v.data.media));
+        if ((v.data.output || v.data.media) && !v.data.audio) pic(a, media(v.data.output || v.data.media));
         for (const b of v.data.blocks || [])
           el(a, "p", b.text || find(b.id)?.data.title || "引用");
         if (v.version !== r.version)

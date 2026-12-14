@@ -92,6 +92,7 @@ header button svg {
   cursor: zoom-in;
   line-height: 0;
 }
+#paper canvas,
 #paper img {
   width: 100%;
   height: auto;
@@ -212,6 +213,7 @@ nav button[aria-pressed="true"] {
   background: #eeeae1;
   overflow: hidden;
 }
+.tile canvas,
 .tile img {
   display: block;
   width: 100%;
@@ -329,4 +331,14 @@ p {
   * {
     transition: none !important;
   }
+}
+
+#history .tile {
+  width: 100%;
+}
+#history button:not(.tile),
+#keep {
+  min-height: 44px;
+  color: #814739;
+  width: 100%;
 }

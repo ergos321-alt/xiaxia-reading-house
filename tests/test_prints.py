@@ -129,3 +129,120 @@ def test_print_roundtrip_and_private_sources(local, illustrations):
     data.update(media=pic, style=dict(print="mount"))
     assert len(web.post(preview + "?picker=photos", json=p).json["items"]) == 2
     assert web.post(preview, json=p).status_code == 200
+
+
+def test_local_print_and_cleanup(local, monkeypatch):
+    import json
+    import storage
+
+    web, ai = local
+    chapter = database.fetch_one(
+        "select id,book_id,content_html from chapters order by created_at limit 1"
+    )
+    block = _chapter_blocks(chapter["content_html"])[0]
+    ref = dict(
+        chapter_id=str(chapter["id"]),
+        start_block_id=block["block_id"],
+        end_block_id=block["block_id"],
+        start_offset=0,
+        end_offset=3,
+    )
+    p = dict(
+        kind="excerpt",
+        book_id=str(chapter["book_id"]),
+        id=str(uuid4()),
+        data=dict(source=ref, style=dict(print="original")),
+    )
+    base = "/api/study"
+    context = web.post(base + "/print-context", json=p).json
+    assert context["text"] == block["text"][:3]
+    objects = {}
+    monkeypatch.setattr(
+        storage, "upload_bytes", lambda key, data, mime: objects.update({key: data})
+    )
+    monkeypatch.setattr(
+        storage, "delete_objects", lambda keys: [objects.pop(k) for k in keys]
+    )
+
+    def save(color):
+        buf = io.BytesIO()
+        Image.new("RGB", (1080, 1450), color).save(buf, "JPEG")
+        buf.seek(0)
+        return web.post(
+            base, data=dict(payload=json.dumps(p), finished=(buf, "print.jpg"))
+        )
+
+    p["proof"] = "stale"
+    assert save("blue").status_code == 409 and not objects
+    p["proof"] = context["proof"]
+    first = save("blue").json["item"]
+    assert save("blue").json["item"] == first and len(objects)==1
+    p["version"] = 1
+    latest = save("red").json["item"]
+    assert len(objects) == 2
+    assert save("black").status_code == 409 and len(objects) == 2
+    assert latest["data"]["format"] == "jpg"
+    mid = first["data"]["output"]
+
+    def remove(kind, key, version=2):
+        return web.delete(
+            f"{base}/{kind}/{key}", json=dict(confirm=key, version=version)
+        )
+
+    assert remove("media", mid).status_code == 409
+    url = base + "/excerpt/" + p["id"]
+    assert web.delete(url, json={}).status_code == 400
+    assert ai.delete(url, json=dict(confirm=p["id"], version=2)).status_code != 200
+    assert remove("excerpt", p["id"], 1).status_code == 409
+    shared = web.post(base, json=dict(kind="decor", data=dict(media=mid))).json["item"]
+    assert (
+        web.post(base, json=dict(shared, data=dict(title="moved"))).status_code == 200
+    )
+    assert remove("excerpt", p["id"]).json == dict(removed=1, retained=1)
+    assert list(objects) == ["study/" + mid]
+    assert remove("media", mid).status_code == 409
+    assert not ai.get(base + "?history=" + p["id"]).json["items"]
+    assert database.fetch_one("select 1 from chapters where id=%s", (chapter["id"],))
+    p.update(id=str(uuid4()), version=0)
+    saved = save("blue").json["item"]
+    assert saved["data"]["output"] == mid
+    assert (
+        web.post(
+            base, json=dict(kind="collection", parent=p["id"], data=dict(media=mid))
+        ).status_code
+        == 200
+    )
+    assert remove("excerpt", p["id"], 1).status_code == 409
+    assert len(objects) == 1
+
+    archived = web.post(base, json=dict(saved, archived=True)).json["item"]
+    assert archived["data"] == saved["data"]
+    restored = web.post(base, json=dict(archived, archived=False)).json["item"]
+    assert restored["data"] == saved["data"] and not restored["archived"]
+    assert len(objects) == 1
+
+
+def test_private_template_delete_retry(local, monkeypatch):
+    import storage
+
+    web, ai = local
+    base = "/api/study/media"
+    buf = io.BytesIO()
+    Image.new("RGB", (128, 128), "yellow").save(buf, "PNG")
+    buf.seek(0)
+    item = web.post(base, data=dict(compact="1", file=(buf, "photo.png"))).json
+    key = item["id"]
+    assert item["mime"] == "image/jpeg"
+    assert ai.get(base + "/" + key).mimetype == "image/jpeg"
+
+    def fail(keys):
+        raise storage.ObjectStorageError("fixture")
+
+    monkeypatch.setattr(storage, "delete_objects", fail)
+    assert web.delete(base + "/" + key, json=dict(confirm=key)).status_code == 502
+    assert ai.get(base + "/" + key).status_code == 200
+    removed = []
+    monkeypatch.setattr(storage, "delete_objects", removed.extend)
+    assert web.delete(base + "/" + key, json=dict(confirm=key)).json["removed"] == 1
+    assert removed == ["study/" + key]
+    assert ai.get(base + "/" + key).status_code == 404

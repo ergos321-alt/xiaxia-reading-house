@@ -76,8 +76,9 @@ def art(name):
         response = send_from_directory("study_art", name)
     else:
         data = _private_art(name)
-        response = send_file(io.BytesIO(data), download_name=name,
-                             etag=hashlib.sha256(data).hexdigest())
+        response = send_file(
+            io.BytesIO(data), download_name=name, etag=hashlib.sha256(data).hexdigest()
+        )
     response.headers["Cache-Control"] = "private, no-cache"
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response
@@ -87,19 +88,19 @@ def layer(folder, name):
     key = folder + "/" + name
     if key not in DIGESTS:
         return jsonify(error="missing_layer"), 404
-    return send_file(io.BytesIO(asset(key)),download_name=name,etag=DIGESTS[key])
+    return send_file(io.BytesIO(asset(key)), download_name=name, etag=DIGESTS[key])
 
 
 @bp.get("/study/editions/<name>")
 @web_required
 def edition_layer(name):
-    return layer("editions",name)
+    return layer("editions", name)
 
 
 @bp.get("/study/shelf/<name>")
 @web_required
 def shelf_layer(name):
-    return layer("shelf",name)
+    return layer("shelf", name)
 
 
 @bp.get("/study/r2/<name>")
@@ -107,16 +108,13 @@ def shelf_layer(name):
 def room_layer(name):
     if not (name == "layout.json" or name.endswith(".webp")):
         return jsonify(error="missing_layer"), 404
-    return layer("r2",name)
+    return layer("r2", name)
 
 
 @bp.get("/study")
 @web_required
 def page():
-    use_r2 = (
-        request.args.get("room") != "classic"
-        and "r2/layout.json" in DIGESTS
-    )
+    use_r2 = request.args.get("room") != "classic" and "r2/layout.json" in DIGESTS
     return render_template("study.html", r2=use_r2)
 
 
@@ -124,7 +122,9 @@ def page():
 def private(response):
     response.headers["Cache-Control"] = (
         "private, max-age=3600"
-        if request.endpoint in {"study.art", "study.room_layer", "study.shelf_layer"}
+        if response.status_code == 200
+        and request.endpoint
+        in {"study.print_layer", "study.art", "study.room_layer", "study.shelf_layer"}
         else "private, no-store"
     )
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -242,20 +242,25 @@ def print_limit(_):
     return jsonify(error="print_too_long"), 422
 
 
-def render_excerpt(book, data, picker=None):
+def render_excerpt(book, data, picker=None, photo=None):
     from studio import render
 
     info = db.fetch_one("select title,author from books where id=%s", (book,))
     data["title"] = info["title"]
     style = data.get("style") or {}
     key = style.get("print")
-    if key is not None and (not isinstance(key,str) or
-            key not in prints.TITLES and key not in prints.PHOTOS or style.get("edition")):
+    if key is not None and (
+        not isinstance(key, str)
+        or key not in prints.TITLES
+        and key not in prints.PHOTOS
+        or style.get("edition")
+    ):
         raise ValueError
-    photo = None
-    if data.get("media") and (picker == "photos" or not picker and key not in prints.TITLES):
+    if data.get("media") and (
+        picker == "photos" or not picker and key not in prints.TITLES
+    ):
         row = db.fetch_one(
-            "select object_path from study_media where id=%s and mime='image/png'",
+            "select object_path from study_media where id=%s and mime in ('image/png','image/jpeg')",
             (uid(data["media"]),),
         )
         if not row:
@@ -282,8 +287,13 @@ def render_excerpt(book, data, picker=None):
         style["day"] = date
         data["edition_version"] = 2
         data["author"] = info["author"]
-    if style.get("notes") and (picker == "art" or key=="home" or
-            not key and not picker and (not layout or layout in ("pair","duet"))):
+    if style.get("notes") and (
+        picker == "art"
+        or key == "home"
+        or not key
+        and not picker
+        and (not layout or layout in ("pair", "duet"))
+    ):
         src = data["source"]
         for table, field, label, color in (
             ("annotations", "comment", "张超", "#784f32"),
@@ -305,23 +315,40 @@ def render_excerpt(book, data, picker=None):
                 (
                     label,
                     r["content"],
-                    r["created_at"].astimezone(zone).strftime("%H:%M")
-                    if layout or key or picker
-                    else color,
+                    (
+                        r["created_at"].astimezone(zone).strftime("%H:%M")
+                        if layout or key or picker
+                        else color
+                    ),
                 )
                 for r in rows
                 if r["content"]
             )
     if key or picker:
         lines = prints.display_text(data["text"], data.get("lines"))
+        if picker == "context":
+            data.update(edition_version=3, comments=notes, lines=lines)
+            return dict(
+                text=lines,
+                title=info["title"] or "",
+                author=info["author"] or "",
+                notes=notes,
+            )
         if picker:
             result = []
             group = prints.PHOTOS if picker == "photos" else prints.TITLES
             for template, label in group.items():
                 tile = dict(key=template, title=label)
                 try:
-                    image = prints.compose(template, lines, info["title"] or "", info["author"] or "",
-                                           photo, notes if template=="home" else (), small=True)
+                    image = prints.compose(
+                        template,
+                        lines,
+                        info["title"] or "",
+                        info["author"] or "",
+                        photo,
+                        notes if template == "home" else (),
+                        small=True,
+                    )
                     buf = io.BytesIO()
                     image.save(buf, "JPEG", quality=84)
                     tile["image"] = base64.b64encode(buf.getvalue()).decode("ascii")
@@ -329,14 +356,16 @@ def render_excerpt(book, data, picker=None):
                     tile["error"] = "print_too_long"
                 result.append(tile)
             return result
-        image = prints.compose(key, lines, info["title"] or "", info["author"] or "", photo, notes)
+        image = prints.compose(
+            key, lines, info["title"] or "", info["author"] or "", photo, notes
+        )
         data.update(edition_version=3, pixels=list(image.size), comments=notes)
         if lines != data["text"]:
             data["lines"] = lines
         else:
             data.pop("lines", None)
         buf = io.BytesIO()
-        image.save(buf,"PNG")
+        image.save(buf, "PNG")
         return buf.getvalue()
     try:
         if layout:
@@ -360,16 +389,72 @@ def render_excerpt(book, data, picker=None):
         raise ValueError from exc
 
 
+@bp.get("/study/prints/<key>")
+@web_required
+def print_layer(key):
+    if key not in prints.TITLES:
+        raise ValueError
+    if request.args.get("thumb") == "1":
+        return send_file(io.BytesIO(print_thumb(key)), mimetype="image/jpeg")
+    return send_file(io.BytesIO(asset("prints/" + key)), mimetype="image/webp")
+
+
+@lru_cache(maxsize=9)
+def print_thumb(key):
+    buf = io.BytesIO()
+    prints.small_art(key).save(buf, "JPEG", quality=85)
+    return buf.getvalue()
+
+
+def print_context(book, data):
+    key = data["style"]["print"]
+    if key not in prints.TITLES and key not in prints.PHOTOS:
+        raise ValueError
+    context = render_excerpt(book, data, "context")
+    context["proof"] = hashlib.sha256(
+        json.dumps(context, sort_keys=True).encode()
+    ).hexdigest()
+    return context
+
+
+@bp.post("/api/study/print-context")
+@web_required
+def context():
+    p = request.json
+    book = uid(p["book_id"])
+    anchor(book, p["data"], uid(p.get("id")))
+    return jsonify(
+        **print_context(book, p["data"]), layouts=list(prints.TITLES.items())
+    )
+
+
+def submission():
+    if request.is_json:
+        return request.json
+    return json.loads(request.form["payload"])
+
+
+def temporary():
+    if "temporary" in request.files:
+        binary, mime = media_bytes(
+            request.files["temporary"].read(18 * 1024**2 + 1), True
+        )
+        if not mime.startswith("image/"):
+            raise ValueError
+        return binary
+
+
 @bp.post("/api/study/preview")
 @api_or_session_required
 def preview():
-    data = request.json["data"]
-    book = uid(request.json["book_id"])
-    anchor(book, data, uid(request.json.get("id")))
+    p = submission()
+    data = p["data"]
+    book = uid(p["book_id"])
+    anchor(book, data, uid(p.get("id")))
     picker = request.args.get("picker")
     if picker in ("art", "photos"):
         return jsonify(items=render_excerpt(book, data, picker))
-    png = render_excerpt(book, data)
+    png = render_excerpt(book, data, photo=temporary())
     response = send_file(io.BytesIO(png), mimetype="image/png")
     response.headers["X-Proof"] = hashlib.sha256(png).hexdigest()
     return response
@@ -378,7 +463,7 @@ def preview():
 @bp.post("/api/study")
 @api_or_session_required
 def save():
-    p = request.get_json()
+    p = submission()
     kind, data = p.get("kind"), p.get("data")
     who = actor()
     if (
@@ -430,9 +515,15 @@ def save():
             raise ValueError
         cfi = data.get("cfi")
         if cfi is not None:
-            if not isinstance(cfi, str) or not cfi.startswith("epubcfi(") or len(cfi) > 8192:
+            if (
+                not isinstance(cfi, str)
+                or not cfi.startswith("epubcfi(")
+                or len(cfi) > 8192
+            ):
                 raise ValueError
-        elif not uid(data.get("chapter")) or not str(data.get("block", "")).startswith("b"):
+        elif not uid(data.get("chapter")) or not str(data.get("block", "")).startswith(
+            "b"
+        ):
             raise ValueError
     if kind == "shelf_group" and (book or parent):
         raise ValueError
@@ -440,22 +531,64 @@ def save():
         raise ValueError
     if kind in ("letter", "reply") and not str(data.get("text") or "").strip():
         raise ValueError
-    if kind in ("excerpt", "highlight") or data.get("source"):
+    # Exact historical copies already carry a verified anchor and output.
+    # Restoring or archiving one must not depend on a missing local photo.
+    reuse = (
+        kind == "excerpt"
+        and expected
+        and not request.files
+        and data.get("output")
+        and db.fetch_one(
+            "select 1 from study_versions where id=%s and book_id is not distinct from %s::uuid and kind='excerpt' and data=%s limit 1",
+            (key, book, Jsonb(data)),
+        )
+    )
+    if not reuse and (kind in ("excerpt", "highlight") or data.get("source")):
         anchor(book, data, key if kind == "excerpt" else None)
-    if kind == "excerpt":
-        png = render_excerpt(book, data)
-        if p.get("proof") and p["proof"] != hashlib.sha256(png).hexdigest():
-            return jsonify(error="proof_changed"), 409
-        data["output"] = store_media(png)["id"]
     if kind == "shelf" and (
         not isinstance(data.get("shelves"), list)
-        or not all(x in ("user","xiaxia","shared") for x in data["shelves"])
+        or not all(x in ("user", "xiaxia", "shared") for x in data["shelves"])
         or not isinstance(data.get("groups", []), list)
-        or not all(isinstance(k,str) and uid(k) for k in data.get("groups", []))
-        or not isinstance(data.get("rank",0), (int,float))
+        or not all(isinstance(k, str) and uid(k) for k in data.get("groups", []))
+        or not isinstance(data.get("rank", 0), (int, float))
     ):
         raise ValueError
+    prepared = None
+    if kind == "excerpt" and not reuse:
+        if "finished" in request.files:
+            style = data["style"]
+            if style.get("print") not in prints.PHOTOS:
+                data["media"] = None
+            if data.get("media") and not db.fetch_one(
+                "select 1 from study_media where id=%s and mime like 'image/%%'",
+                (uid(data["media"]),),
+            ):
+                raise ValueError
+            if p.get("proof") != print_context(book, data)["proof"]:
+                return jsonify(error="proof_changed"), 409
+            binary = request.files["finished"].read(8 * 1024**2 + 1)
+            if len(binary) > 8 * 1024**2:
+                raise ValueError
+            try:
+                with Image.open(io.BytesIO(binary), formats=("JPEG",)) as im:
+                    if im.width != 1080 or im.height > 16000:
+                        raise ValueError
+                    data.update(pixels=list(im.size), format="jpg")
+            except (OSError, Image.DecompressionBombError) as exc:
+                raise ValueError from exc
+            compact = True
+        else:
+            png = render_excerpt(book, data, photo=temporary())
+            if p.get("proof") and p["proof"] != hashlib.sha256(png).hexdigest():
+                return jsonify(error="proof_changed"), 409
+            data.pop("format", None)
+            binary, compact = png, False
+        # Include the content ID in the idempotence comparison, but upload only
+        # after the version check. Encoding does not hold a database lock.
+        prepared = prepare_media(binary, compact)
+        data["output"] = str(prepared[0])
     with db.transaction() as c:
+        c.execute("lock table study_versions in row exclusive mode")
         c.execute("select pg_advisory_xact_lock(hashtextextended(%s,0))", (str(key),))
         old = c.execute(
             "select * from study_versions where id=%s order by version desc limit 1",
@@ -471,10 +604,17 @@ def save():
             and old["parent"] == parent
         ):
             return jsonify(item=old)
-        if (kind=="letter" and old and old["kind"]=="letter" and not expected
-                and old["author"]==who and old["parent"]==parent and old["book_id"]==book
-                and old["data"]["text"]==data["text"]
-                and old["data"].get("title","")==data.get("title","")):
+        if (
+            kind == "letter"
+            and old
+            and old["kind"] == "letter"
+            and not expected
+            and old["author"] == who
+            and old["parent"] == parent
+            and old["book_id"] == book
+            and old["data"]["text"] == data["text"]
+            and old["data"].get("title", "") == data.get("title", "")
+        ):
             return jsonify(item=old)
         if (old["version"] if old else 0) != expected:
             return jsonify(error="version_conflict", current=old), 409
@@ -489,6 +629,8 @@ def save():
             and not c.execute("select 1 from books where id=%s", (book,)).fetchone()
         ):
             raise ValueError
+        if prepared is not None:
+            insert_media(c, *prepared)
         if kind == "shelf":
             if old:
                 data = {**old["data"], **data}
@@ -571,7 +713,7 @@ def save():
     return jsonify(item=row)
 
 
-def media_bytes(raw):
+def media_bytes(raw, compact=False):
     if not raw or len(raw) > 18 * 1024**2:
         raise ValueError
     if raw.startswith((b"ID3", b"\xff\xfb", b"\xff\xf3", b"\xff\xf2")):
@@ -635,6 +777,9 @@ def media_bytes(raw):
                 image = image.convert("RGB")
             image.info.clear()
             out = io.BytesIO()
+            if compact:
+                image.save(out, "JPEG", quality=92)
+                return out.getvalue(), "image/jpeg"
             image.save(out, "PNG")
             if out.tell() > 32 * 1024**2:
                 raise ValueError
@@ -643,19 +788,28 @@ def media_bytes(raw):
         raise ValueError from e
 
 
-def store_media(raw):
-    binary, mime = media_bytes(raw)
+def prepare_media(raw, compact):
+    binary, mime = media_bytes(raw, compact)
     key = UUID(bytes=hashlib.sha256(binary).digest()[:16])
+    return key, binary, mime
+
+
+def insert_media(c, key, binary, mime):
     path = f"study/{key}"
-    with db.transaction() as c:
-        inserted = c.execute(
-            """insert into study_media(id,mime,object_path,author)
-             values(%s,%s,%s,%s) on conflict do nothing returning id""",
-            (key, mime, path, actor()),
-        ).fetchone()
-        if inserted:
-            storage.upload_bytes(path, binary, mime)
+    inserted = c.execute(
+        """insert into study_media(id,mime,object_path,author)
+         values(%s,%s,%s,%s) on conflict do nothing returning id""",
+        (key, mime, path, actor()),
+    ).fetchone()
+    if inserted:
+        storage.upload_bytes(path, binary, mime)
     return dict(id=str(key), mime=mime)
+
+
+def store_media(raw, compact=False):
+    prepared = prepare_media(raw, compact)
+    with db.transaction() as c:
+        return insert_media(c, *prepared)
 
 
 @bp.get("/api/study/media")
@@ -663,11 +817,14 @@ def store_media(raw):
 def assets():
     offset = max(0, int(request.args.get("offset", 0)))
     if request.args.get("photos") == "1":
-        rows = db.fetch_all("""select id,mime,author,created_at from study_media m
-            where mime='image/png' and not exists (select 1 from study_versions v
+        rows = db.fetch_all(
+            """select id,mime,author,created_at from study_media m
+            where mime in ('image/png','image/jpeg') and not exists (select 1 from study_versions v
                 where v.kind='excerpt' and v.data->>'output'=m.id::text)
-            order by created_at desc,id limit 13 offset %s""",(offset,))
-        return jsonify(items=rows[:12],more=len(rows)>12)
+            order by created_at desc,id limit 13 offset %s""",
+            (offset,),
+        )
+        return jsonify(items=rows[:12], more=len(rows) > 12)
     rows = db.fetch_all(
         "select id,mime,author,created_at from study_media order by created_at desc,id limit 51 offset %s",
         (offset,),
@@ -683,7 +840,7 @@ def upload():
         if request.is_json
         else request.files["file"].read(18 * 1024**2 + 1)
     )
-    return jsonify(store_media(raw))
+    return jsonify(store_media(raw, request.form.get("compact") == "1"))
 
 
 @bp.get("/api/study/media/<uuid:key>")
@@ -696,13 +853,13 @@ def media(key):
         payload = storage.download_bytes(row["object_path"])
     except storage.ObjectStorageError:
         return jsonify(error="private_storage_unavailable"), 502
-    if request.args.get("thumb")=="1" and row["mime"]=="image/png":
-        with Image.open(io.BytesIO(payload), formats=("PNG",)) as image:
-            image.thumbnail((320,320))
-            buf=io.BytesIO()
-            image.convert("RGB").save(buf,"JPEG",quality=85)
+    if request.args.get("thumb") == "1" and row["mime"].startswith("image/"):
+        with Image.open(io.BytesIO(payload), formats=("PNG", "JPEG")) as image:
+            image.thumbnail((320, 320))
+            buf = io.BytesIO()
+            image.convert("RGB").save(buf, "JPEG", quality=85)
             buf.seek(0)
-            return send_file(buf,mimetype="image/jpeg")
+            return send_file(buf, mimetype="image/jpeg")
     return send_file(
         io.BytesIO(payload),
         mimetype=row["mime"],
@@ -756,7 +913,8 @@ def progress():
 @api_or_session_required
 def history(book):
     # Summaries only. Reflections stay behind their original reveal checks.
-    rows = db.fetch_all(f"""
+    rows = db.fetch_all(
+        f"""
         select v.id, v.author, v.data->'shared' as shared, v.archived,
           (select min(created_at) from study_versions where id=v.id) as started,
           s.owner, s.finished_at, s.updated_at, cardinality(s.completed) as chapters,
@@ -765,5 +923,65 @@ def history(book):
         left join study_rounds s on s.round_id=v.id and s.book_id=v.book_id
         where v.kind='round' and v.book_id=%s
         order by started desc,v.id,s.owner
-    """,(book,))
+    """,
+        (book,),
+    )
     return jsonify(rounds=rows)
+
+
+@bp.delete("/api/study/<any(excerpt,media):kind>/<uuid:key>")
+@web_required
+def erase(kind, key):
+    if not request.is_json or request.json.get("confirm") != str(key):
+        return jsonify(error="confirmation_required"), 400
+
+    def referenced(c, value, exclude=None):
+        return c.execute(
+            """select 1 from study_versions where id is distinct from %s::uuid
+            and (parent=%s or strpos(lower(data::text),%s)>0) limit 1""",
+            (exclude, value, str(value)),
+        ).fetchone()
+
+    candidates = {key}
+    if kind == "excerpt":
+        with db.transaction() as c:
+            c.execute("lock table study_versions in share row exclusive mode")
+            versions = c.execute(
+                "select version,data->>'output' as output from study_versions where id=%s and kind='excerpt' order by version desc",
+                (key,),
+            ).fetchall()
+            if not versions or versions[0]["version"] != request.json.get("version"):
+                return jsonify(error="version_conflict"), 409
+            if referenced(c, key, key):
+                return jsonify(error="in_use"), 409
+            candidates = {uid(v["output"]) for v in versions if v["output"]}
+            c.execute(
+                "delete from study_versions where kind='excerpt' and id=%s", (key,)
+            )
+    # After committing the explicit removal, recheck each output. If storage
+    # fails it remains visible as an unattached image for an explicit retry.
+    removed = 0
+    for value in candidates:
+        with db.transaction() as c:
+            c.execute("lock table study_versions in share row exclusive mode")
+            row = c.execute(
+                "select object_path,mime from study_media where id=%s for update",
+                (value,),
+            ).fetchone()
+            if referenced(c, value):
+                if kind == "media":
+                    return jsonify(error="in_use"), 409
+                continue
+            if (
+                not row
+                or row["object_path"] != f"study/{value}"
+                or not row["mime"].startswith("image/")
+            ):
+                raise ValueError
+            try:
+                storage.delete_objects([row["object_path"]])
+            except storage.ObjectStorageError:
+                return jsonify(error="cleanup_pending", removed=removed), 502
+            c.execute("delete from study_media where id=%s", (value,))
+            removed += 1
+    return jsonify(removed=removed, retained=len(candidates) - removed)

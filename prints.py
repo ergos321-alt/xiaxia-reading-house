@@ -125,7 +125,7 @@ def illustration(key, photo, small):
     if key in PHOTOS:
         if not photo:
             raise ValueError
-        with Image.open(io.BytesIO(photo), formats=("PNG",)) as src:
+        with Image.open(io.BytesIO(photo), formats=("PNG","JPEG")) as src:
             return src.convert("RGB")
     if small:
         return small_art(key)

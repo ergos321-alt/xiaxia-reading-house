@@ -83,9 +83,7 @@
       url,
       requestId = 0,
       revision = old,
-      cachedTiles,
-      busy = false,
-      picId = 0;
+      busy = false;
     const id = old?.id || crypto.randomUUID(),
       controller = new AbortController();
     const request = (path, body) => call(path, body, controller.signal);
@@ -97,7 +95,7 @@
     dialog.append(host);
     const root = host.attachShadow({ mode: "open" });
     root.innerHTML =
-      '<link rel="stylesheet" href="/static/css/prints.css?v=3">' +
+      '<link rel="stylesheet" href="/static/css/prints.css?v=4">' +
       '<main><header><button id="back" aria-label="返回">' +
       icon("M15 5 8 12l7 7") +
       "</button>书摘预览<span></span></header>" +
@@ -112,16 +110,15 @@
       "</button></div>" +
       '<nav><button id="art">插画</button><button id="photos">我的图片</button><button id="legacy">经典版式</button></nav>' +
       '<section id="illustrations"><label><input type="checkbox" id="notes">灯下对读附同段感想</label><div id="list" class="grid"></div></section>' +
-      '<section id="custom" hidden><input id="file" type="file" hidden accept="image/png,image/jpeg,image/webp"><button class="upload">＋　从相册选图</button><div class="grid" id="formats"></div><p>私人素材</p><div id="history" class="grid"></div><button id="more" hidden>查看更多</button></section>' +
+      '<section id="custom" hidden><input id="file" type="file" hidden accept="image/png,image/jpeg,image/webp"><button class="upload">＋　从相册选图</button><div class="grid" id="formats"></div><button id="keep" hidden>保存为私人模板</button><p>私人素材</p><div id="history" class="grid"></div><button id="more" hidden>查看更多</button></section>' +
       '<p id="hint" role="status"></p></dialog>' +
-      '<dialog id="saved" aria-label="保存成功"><div class="head"><strong>已保存至书摘画廊</strong><button class="dismiss" aria-label="完成">' +
+      '<dialog id="saved" aria-label="保存书摘"><div class="head"><strong>保存书摘</strong><button class="dismiss" aria-label="完成">' +
       icon("M6 6l12 12M6 18 18 6") +
-      '</button></div><div class="actions"><a download="书摘.png">下载高清 PNG</a><button id="gallery">查看画廊</button></div></dialog>';
+      '</button></div><div class="actions"><a download="书摘.jpg">下载图片</a><button id="collect">收藏至画廊</button><button hidden id="gallery">查看画廊</button></div></dialog>';
     // Isolate the studio from reader overrides and study furniture selectors.
     dialog.style.cssText =
       "position:fixed;inset:0;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:#b9ccd6;overflow:hidden;box-shadow:none";
     const $ = (s) => root.querySelector(s),
-      img = $("#paper img"),
       sheet = $("#sheet"),
       saved = $("#saved"),
       save = $("#save"),
@@ -157,8 +154,9 @@
         style: { print: k, notes: (menu || k === "home") && noteAllowed() },
       },
     });
+    let img = $("#paper img");
     function fit() {
-      if (!img.naturalWidth) return;
+      if (!(img.naturalWidth || img.width)) return;
       const box = $("#view"),
         w = box.clientWidth * 0.9,
         h = box.clientHeight - 36;
@@ -169,7 +167,8 @@
               w,
               Math.max(
                 Math.min(330, w),
-                (h * img.naturalWidth) / img.naturalHeight,
+                (h * (img.naturalWidth || img.width)) /
+                  (img.naturalHeight || img.height),
               ),
             )) + "px";
     }
@@ -183,6 +182,12 @@
     };
     dialog.onclose = () => {
       controller.abort();
+      generation++;
+      requestId++;
+      for (const image of pending.values()) image.removeAttribute("src");
+      pictures.clear();
+      for (const url of localPhotos.keys()) URL.revokeObjectURL(url);
+      if (img instanceof HTMLCanvasElement) img.width = 0;
       observer.disconnect();
       if (url) URL.revokeObjectURL(url);
       dialog.remove();
@@ -192,34 +197,118 @@
       $("#paper").classList.toggle("zoom");
       fit();
     };
+    const pending = new Map(),
+      localPhotos = new Map(),
+      pictures = new Map(),
+      contexts = new Map();
+    const engine = import("./compose.js?v=4");
+    const context = (withNotes) => {
+      if (!contexts.has(withNotes)) {
+        const body = payload("home", null);
+        body.data.style.notes = withNotes;
+        contexts.set(
+          withNotes,
+          request("/print-context", body)
+            .then((r) => r.json())
+            .catch((e) => {
+              contexts.delete(withNotes);
+              throw e;
+            }),
+        );
+      }
+      return contexts.get(withNotes);
+    };
+    function picture(k, pic, small = false) {
+      const thumb = small && !pic && !pictures.has(k);
+      const name = photoKey(k) ? pic : thumb ? k + "-thumb" : k;
+      if (!pictures.has(name)) {
+        const image = new Image();
+        image.src = photoKey(k)
+          ? localPhotos.has(pic)
+            ? pic
+            : base + "/media/" + pic
+          : "/study/prints/" + k + "?v=1" + (thumb ? "&thumb=1" : "");
+        pending.set(name, image);
+        const loaded = image
+          .decode()
+          .then(() => image)
+          .catch(() => {
+            if (pictures.get(name) === loaded) pictures.delete(name);
+            throw Error("图片加载失败，请重试。");
+          })
+          .finally(() => {
+            if (pending.get(name) === image) pending.delete(name);
+          });
+        pictures.set(name, loaded);
+      }
+      return pictures.get(name);
+    }
+    let output,
+      originalOnly = false;
+    const encode = (canvas, quality = 0.89) =>
+      new Promise((resolve, reject) =>
+        canvas.toBlob(
+          (b) => (b ? resolve(b) : reject(Error("图片生成失败，请重试。"))),
+          "image/jpeg",
+          quality,
+        ),
+      );
+    const collect = $("#collect"),
+      keep = $("#keep");
     async function preview(k, pic, message = "") {
       const token = ++requestId;
+      for (const [name, image] of pending) {
+        if (name !== k && name !== pic && !name.endsWith("-thumb")) {
+          pending.delete(name);
+          pictures.delete(name);
+          image.removeAttribute("src");
+        }
+      }
       save.disabled = true;
-      proof = null;
+      proof = output = null;
       say("正在排版…");
       sheet.close();
       try {
-        const sent = payload(k, pic);
-        const r = await request("/preview", sent),
-          blob = await r.blob();
+        if (token > 1 && !pictures.has(pic || k)) {
+          await new Promise((r) => requestAnimationFrame(r));
+          if (token !== requestId || !dialog.open) return;
+        }
+        const original = photoKey(k) && !pic && old?.data.output;
+        let next, metadata;
+        if (original) {
+          next = await picture(k, original);
+        } else {
+          const [{ render }, info, art] = await Promise.all([
+            engine,
+            context(k === "home" && noteAllowed()),
+            picture(k, pic),
+          ]);
+          if (token !== requestId || !dialog.open) return;
+          titles = Object.fromEntries(info.layouts);
+          metadata = info;
+          next = render(k, info, art);
+        }
         if (token !== requestId || !dialog.open) return;
-        const next = URL.createObjectURL(blob);
         if (url) URL.revokeObjectURL(url);
-        img.src = url = next;
-        await img.decode();
-        if (!dialog.open || token !== requestId) return;
-        proof = r.headers.get("X-Proof");
+        url = null;
+        originalOnly = !!original;
+        if (img instanceof HTMLCanvasElement) img.width = 0;
+        img.replaceWith(next);
+        img = next;
+        proof = metadata?.proof;
         key = k;
         media = pic;
-        img.hidden = false;
         dialog.style.background = colors[key] || "#d7d4c9";
         $("#paper").classList.remove("zoom");
         fit();
         $("#view").scrollTop = 0;
-        save.disabled = !proof;
-        say(message);
+        save.disabled = false;
+        collect.hidden = originalOnly;
+        $("#gallery").hidden = !originalOnly;
+        $("#saved strong").textContent = "保存书摘";
+        say(original ? "仅收藏了成品，更换图片请重新选图。" : message);
       } catch (e) {
-        say(status(e));
+        if (token === requestId) say(status(e));
       }
     }
     function tile(label, src, action, chosen = false) {
@@ -241,39 +330,80 @@
       b.onclick = action;
       return b;
     }
-    function fill(el, items, pic) {
-      el.replaceChildren(
-        ...items.map((t) =>
-          tile(
-            t.title,
-            t.image ? "data:image/jpeg;base64," + t.image : null,
-            () => preview(t.key, pic),
-            key === t.key && (!pic || pic === media),
-          ),
-        ),
-      );
-    }
     let generation = 0;
-    async function art() {
-      const token = ++generation;
-      tab(false);
-      try {
-        if (!cachedTiles) {
-          $("#list").replaceChildren();
-          hint.textContent = "正在用选文试排…";
-          const r = await request(
-            "/preview?picker=art",
-            payload("tide", null, true),
-          );
-          const result = await r.json();
-          if (token !== generation) return;
-          cachedTiles = result.items;
-        }
-        hint.textContent = "";
-        fill($("#list"), cachedTiles, null);
-      } catch (e) {
-        if (token === generation) hint.textContent = status(e);
+    const miniatures = new Map();
+    let titles;
+    async function fill(el, labels, pic) {
+      const id = ++generation;
+      const items = Object.keys(labels);
+      // Reopening a complete picker should only change the selection ring.
+      if (
+        !pic &&
+        items.every(
+          (k, i) =>
+            miniatures.has(k + String(k === "home" && noteAllowed())) &&
+            el.children[i]?.querySelector("canvas") ===
+              miniatures.get(k + String(k === "home" && noteAllowed())),
+        )
+      ) {
+        items.forEach((k, i) =>
+          el.children[i].setAttribute("aria-pressed", key === k),
+        );
+        return;
       }
+      const buttons = items.map((k) => {
+        const b = tile(
+          labels[k],
+          null,
+          () => preview(k, pic),
+          key === k && pic === media,
+        );
+        b.disabled = false;
+        b.querySelector("i").textContent = "…";
+        return b;
+      });
+      el.replaceChildren(...buttons);
+      let index = 0;
+      async function worker() {
+        while (index < items.length && generation === id) {
+          const i = index++,
+            k = items[i],
+            wrap = buttons[i].querySelector("i");
+          try {
+            const cacheKey = k + String(k === "home" && noteAllowed());
+            if (!pic && miniatures.has(cacheKey)) {
+              wrap.replaceChildren(miniatures.get(cacheKey));
+              continue;
+            }
+            const [{ render }, info, art] = await Promise.all([
+              engine,
+              context(k === "home" && noteAllowed()),
+              picture(k, pic, true),
+            ]);
+            if (generation !== id) return;
+            const mini = render(k, info, art, 0.18);
+            if (!pic) miniatures.set(cacheKey, mini);
+            wrap.replaceChildren(mini);
+            await new Promise((r) => requestAnimationFrame(r));
+          } catch (e) {
+            wrap.textContent = "点按重试";
+            if (generation === id) hint.textContent = status(e);
+          }
+        }
+      }
+      await Promise.all([worker(), worker()]);
+    }
+    function art() {
+      tab(false);
+      if (titles) fill($("#list"), titles, null);
+      else
+        context(false)
+          .then((info) => {
+            titles = Object.fromEntries(info.layouts);
+            if (!$("#illustrations").hidden && sheet.open)
+              fill($("#list"), titles, null);
+          })
+          .catch((e) => (hint.textContent = status(e)));
     }
     function tab(custom) {
       $("#art").setAttribute("aria-pressed", !custom);
@@ -284,34 +414,49 @@
       hint.textContent = "";
     }
     notes.onchange = () => {
-      cachedTiles = null;
-      art();
+      if (key === "home") preview(key, null);
+      else art();
     };
-    async function formats(pic) {
-      const n = ++picId;
+    function formats(pic) {
+      // Keep at most the selected photo and current candidate decoded.
+      if (candidate && candidate !== pic && candidate !== media)
+        pictures.delete(candidate);
       candidate = pic;
-      $("#formats").replaceChildren();
+      keep.hidden = !localPhotos.has(pic);
       sheet.scrollTop = 0;
-      hint.textContent = "正在试排照片…";
-      try {
-        const r = await request(
-          "/preview?picker=photos",
-          payload("original", pic),
-        );
-        const data = await r.json();
-        if (n !== picId) return;
-        fill($("#formats"), data.items, pic);
-        hint.textContent = "";
-      } catch (e) {
-        if (n === picId) hint.textContent = status(e);
-      }
+      hint.textContent = keep.hidden ? "" : "仅本次使用";
+      return fill($("#formats"), { original: "原幅", mount: "留白" }, pic);
     }
+    keep.onclick = async () => {
+      const pic = candidate;
+      keep.disabled = true;
+      try {
+        const fd = new FormData();
+        fd.append("file", localPhotos.get(pic));
+        fd.append("compact", "1");
+        const r = await (await request("/media", fd)).json();
+        if (candidate === pic) {
+          if (media === pic) media = r.id;
+          if (pictures.has(pic)) pictures.set(r.id, pictures.get(pic));
+          formats(r.id);
+          hint.textContent = "已保存为私人模板";
+        }
+        history();
+      } catch (e) {
+        hint.textContent = status(e);
+      } finally {
+        keep.disabled = false;
+      }
+    };
+    let historyId = 0;
     async function history(offset = 0) {
+      const token = ++historyId;
       $("#more").disabled = true;
       try {
         const data = await (
           await request("/media?photos=1&offset=" + offset)
         ).json();
+        if (token !== historyId) return;
         if (!offset) $("#history").replaceChildren();
         for (const r of data.items) {
           const b = tile("", base + "/media/" + r.id + "?thumb=1", () =>
@@ -321,14 +466,32 @@
             "aria-label",
             "选择图片 " + new Date(r.created_at).toLocaleDateString(),
           );
-          $("#history").append(b);
+          const div = document.createElement("div"),
+            remove = document.createElement("button");
+          remove.textContent = "永久删除";
+          remove.onclick = async () => {
+            if (!(await eraseStudyImage("media", r.id))) return;
+            pictures.delete(r.id);
+            if (candidate === r.id) {
+              generation++;
+              candidate = null;
+              $("#formats").replaceChildren();
+            }
+            if (media === r.id) {
+              media = null;
+              hint.textContent = "素材已删除，当前成品仍可下载。";
+            }
+            history();
+          };
+          div.append(b, remove);
+          $("#history").append(div);
         }
         $("#more").hidden = !data.more;
         $("#more").onclick = () => history(offset + data.items.length);
       } catch (e) {
         hint.textContent = status(e);
       } finally {
-        $("#more").disabled = false;
+        if (token === historyId) $("#more").disabled = false;
       }
     }
     function photos() {
@@ -352,7 +515,6 @@
       $(".upload").disabled = true;
       hint.textContent = "正在处理图片…";
       try {
-        const fd = new FormData();
         let file = f;
         if (window.createImageBitmap) {
           const pic = await createImageBitmap(f);
@@ -372,10 +534,17 @@
             pic.close();
           }
         }
-        fd.append("file", file);
-        const r = await (await request("/media", fd)).json();
-        history();
-        await formats(r.id);
+        if (!dialog.open || !sheet.open) return;
+        for (const previous of localPhotos.keys()) {
+          if (previous !== media) {
+            URL.revokeObjectURL(previous);
+            localPhotos.delete(previous);
+            pictures.delete(previous);
+          }
+        }
+        const path = URL.createObjectURL(file);
+        localPhotos.set(path, file);
+        await formats(path);
       } catch (e) {
         hint.textContent = status(e);
       } finally {
@@ -399,9 +568,16 @@
         sheet.close();
     };
     $("#saved .dismiss").onclick = () => saved.close();
-    saved.onclose = close;
+    sheet.onclose = () => {
+      if (!sheet.open) generation++;
+    };
+    saved.oncancel = (e) => {
+      if (busy) e.preventDefault();
+    };
+
     $("#gallery").onclick = async () => {
       saved.close();
+      close();
       if (
         typeof window.go === "function" &&
         typeof window.refresh === "function"
@@ -413,35 +589,57 @@
       else location.assign("/study#excerpt");
     };
     save.onclick = async () => {
-      if (!proof || busy) return;
+      if (busy) return;
       busy = true;
       save.disabled = true;
       $("#choose").disabled = true;
-      say("正在保存…");
       try {
-        const data = await (
-          await request("", { ...payload(key, media), proof })
-        ).json();
-        revision = data.item;
-        say("");
+        if (!url) {
+          output = originalOnly
+            ? await (await request("/media/" + old.data.output)).blob()
+            : await encode(img);
+          url = URL.createObjectURL(output);
+        }
         const a = $("#saved a");
         a.href = url;
-        a.download = (revision.data.title || "书摘") + ".png";
+        a.download = "书摘." + (output.type === "image/png" ? "png" : "jpg");
         saved.showModal();
+      } catch (e) {
+        say(status(e));
+      } finally {
+        busy = false;
+        save.disabled = false;
+        $("#choose").disabled = false;
+      }
+    };
+    collect.onclick = async () => {
+      if (!proof || busy) return;
+      busy = true;
+      collect.disabled = true;
+      $("#saved .dismiss").disabled = true;
+      try {
+        const fd = new FormData();
+        const p = payload(key, localPhotos.has(media) ? null : media);
+        fd.append("payload", JSON.stringify({ ...p, proof }));
+        fd.append("finished", output, "print.jpg");
+        revision = (await (await request("", fd)).json()).item;
+        $("#saved strong").textContent = "已收藏至画廊";
+        collect.hidden = true;
+        $("#gallery").hidden = false;
         if (window.refresh) window.refresh().catch(() => {});
         else if (parent !== window)
           parent.postMessage({ refreshPrints: true }, location.origin);
       } catch (e) {
+        saved.close();
         if (e.code === "proof_changed") {
-          cachedTiles = null;
+          contexts.clear();
+          miniatures.clear();
           await preview(key, media, status(e));
-        } else {
-          say(status(e));
-          save.disabled = e.code === "version_conflict";
-        }
+        } else say(status(e));
       } finally {
         busy = false;
-        $("#choose").disabled = false;
+        collect.disabled = false;
+        $("#saved .dismiss").disabled = false;
       }
     };
     dialog.showModal();
@@ -449,3 +647,36 @@
     await preview(key, media);
   };
 })();
+
+async function eraseStudyImage(kind, id, version) {
+  const label = kind === "media" ? "这张私人素材" : "这份书摘及其全部历史版本";
+  if (
+    !confirm("确定永久删除" + label + "？") ||
+    !confirm("删除无法撤销。确认清理未被引用的文件？")
+  )
+    return false;
+  try {
+    const r = await fetch("/api/study/" + kind + "/" + id, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ confirm: id, version }),
+    });
+    const result = await r.json();
+    if (r.ok) {
+      if (result.retained) alert("其他作品仍在使用的文件已保留。");
+      return true;
+    }
+    if (result.error === "cleanup_pending") {
+      alert("云端文件清理失败，请到私人素材中重试。");
+      return kind === "excerpt";
+    }
+    alert(
+      result.error === "in_use"
+        ? "相框、收藏或其他历史版本仍有引用，已保留。"
+        : "记录已变化，请刷新后重试。",
+    );
+  } catch {
+    alert("删除状态未确认，请刷新后检查。");
+  }
+  return false;
+}
