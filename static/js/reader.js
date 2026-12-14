@@ -402,6 +402,7 @@
     const endOffset = offsetWithin(endBlock, range.endContainer, range.endOffset);
     const startText = startBlock.textContent || "";
     const endText = endBlock.textContent || "";
+    state.excerptLines = selection.toString();
     state.savedSelection = {
       book_id: bookId,
       chapter_id: state.chapters[state.currentIndex].id,
@@ -1207,7 +1208,7 @@
     if (mark.dataset.annotationId) openAnnotation(mark.dataset.annotationId);
     else if (mark.dataset.thoughtId) openThought(mark.dataset.thoughtId);
   });
-  document.querySelector("#excerpt-selection")?.addEventListener("click",()=>state.savedSelection&&window.studio(structuredClone(state.savedSelection),bookId));
+  document.querySelector("#excerpt-selection")?.addEventListener("click",()=>state.savedSelection&&window.studio(structuredClone(state.savedSelection),bookId,null,state.excerptLines));
   document.querySelector("#highlight-selection").addEventListener("click", () => saveAnnotation(""));
   document.querySelector("#note-selection").addEventListener("click", openNewNoteDialog);
   noteForm.addEventListener("submit", async (event) => {

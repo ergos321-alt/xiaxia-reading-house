@@ -7,7 +7,7 @@
   <title>共读小屋 · 阅读</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/reader-engine.css') }}">
-<link rel="stylesheet" href="/static/css/studio.css"><script src="/static/js/studio.js" defer></script><link rel="stylesheet" href="/static/css/paper.css">{% if request.args.get('view') != 'classic' %}
+<link rel="stylesheet" href="/static/css/studio.css"><script src="/static/js/studio.js?v=3" defer></script><script src="/static/js/prints.js?v=3" defer></script><link rel="stylesheet" href="/static/css/paper.css">{% if request.args.get('view') != 'classic' %}
 <link rel="stylesheet" href="/static/css/leaf.css"><script defer src="/static/js/turn.js"></script><script defer src="/static/js/leaf.js"></script>
 {% endif %}<script defer src="/static/js/paper.js"></script></head>
 <body class="reader-page"

@@ -257,7 +257,7 @@ async function runFlowScenario() {
     await page.locator("#memory-content").waitFor({ state: "visible" });
     await page.locator("#reading-stamp").waitFor({ state: "visible" });
     assert.strictEqual(await page.locator("#reading-stamp span").textContent(), "一起读过");
-    assert.strictEqual(await page.locator("#reading-stamp b").textContent(), "🐶 × 🐱");
+    assert.strictEqual(await page.locator("#reading-stamp b").textContent(), "张先生 × 知夏");
     assert.strictEqual(await page.locator("#stamp-month").textContent(), "2026.08.24");
 
     const progressIndex = fixture.requestLog.findIndex((item) => item === `PUT /api/books/${BOOK_ID}/progress`);

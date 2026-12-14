@@ -19,6 +19,7 @@ from flask import (
 from psycopg.types.json import Jsonb
 from PIL import Image, ImageOps
 from r2_assets import asset, DIGESTS
+import prints
 import database as db
 import storage
 from annotations import _thought_anchor
@@ -236,14 +237,23 @@ def anchor(book, data, item_id=None):
     data["text"] = result["selected_text"]
 
 
-def render_excerpt(book, data):
+@bp.errorhandler(prints.TooLong)
+def print_limit(_):
+    return jsonify(error="print_too_long"), 422
+
+
+def render_excerpt(book, data, picker=None):
     from studio import render
 
     info = db.fetch_one("select title,author from books where id=%s", (book,))
     data["title"] = info["title"]
     style = data.get("style") or {}
+    key = style.get("print")
+    if key is not None and (not isinstance(key,str) or
+            key not in prints.TITLES and key not in prints.PHOTOS or style.get("edition")):
+        raise ValueError
     photo = None
-    if data.get("media"):
+    if data.get("media") and (picker == "photos" or not picker and key not in prints.TITLES):
         row = db.fetch_one(
             "select object_path from study_media where id=%s and mime='image/png'",
             (uid(data["media"]),),
@@ -253,11 +263,11 @@ def render_excerpt(book, data):
         photo = storage.download_bytes(row["object_path"])
     notes = []
     layout = style.get("edition")
-    if layout:
+    if layout or key or picker:
         from datetime import datetime, timedelta, timezone
         from editions import conf, render as compose
 
-        if not isinstance(layout, str) or layout not in conf:
+        if not (key or picker) and (not isinstance(layout, str) or layout not in conf):
             raise ValueError
         zone = timezone(timedelta(hours=8))
         if style.get("day") and not isinstance(style["day"], str):
@@ -272,7 +282,8 @@ def render_excerpt(book, data):
         style["day"] = date
         data["edition_version"] = 2
         data["author"] = info["author"]
-    if style.get("notes") and (not layout or layout in ("pair", "duet")):
+    if style.get("notes") and (picker == "art" or key=="home" or
+            not key and not picker and (not layout or layout in ("pair","duet"))):
         src = data["source"]
         for table, field, label, color in (
             ("annotations", "comment", "张超", "#784f32"),
@@ -295,12 +306,38 @@ def render_excerpt(book, data):
                     label,
                     r["content"],
                     r["created_at"].astimezone(zone).strftime("%H:%M")
-                    if layout
+                    if layout or key or picker
                     else color,
                 )
                 for r in rows
                 if r["content"]
             )
+    if key or picker:
+        lines = prints.display_text(data["text"], data.get("lines"))
+        if picker:
+            result = []
+            group = prints.PHOTOS if picker == "photos" else prints.TITLES
+            for template, label in group.items():
+                tile = dict(key=template, title=label)
+                try:
+                    image = prints.compose(template, lines, info["title"] or "", info["author"] or "",
+                                           photo, notes if template=="home" else (), small=True)
+                    buf = io.BytesIO()
+                    image.save(buf, "JPEG", quality=84)
+                    tile["image"] = base64.b64encode(buf.getvalue()).decode("ascii")
+                except prints.TooLong:
+                    tile["error"] = "print_too_long"
+                result.append(tile)
+            return result
+        image = prints.compose(key, lines, info["title"] or "", info["author"] or "", photo, notes)
+        data.update(edition_version=3, pixels=list(image.size), comments=notes)
+        if lines != data["text"]:
+            data["lines"] = lines
+        else:
+            data.pop("lines", None)
+        buf = io.BytesIO()
+        image.save(buf,"PNG")
+        return buf.getvalue()
     try:
         if layout:
             image = compose(
@@ -329,7 +366,13 @@ def preview():
     data = request.json["data"]
     book = uid(request.json["book_id"])
     anchor(book, data, uid(request.json.get("id")))
-    return send_file(io.BytesIO(render_excerpt(book, data)), mimetype="image/png")
+    picker = request.args.get("picker")
+    if picker in ("art", "photos"):
+        return jsonify(items=render_excerpt(book, data, picker))
+    png = render_excerpt(book, data)
+    response = send_file(io.BytesIO(png), mimetype="image/png")
+    response.headers["X-Proof"] = hashlib.sha256(png).hexdigest()
+    return response
 
 
 @bp.post("/api/study")
@@ -400,7 +443,10 @@ def save():
     if kind in ("excerpt", "highlight") or data.get("source"):
         anchor(book, data, key if kind == "excerpt" else None)
     if kind == "excerpt":
-        data["output"] = store_media(render_excerpt(book, data))["id"]
+        png = render_excerpt(book, data)
+        if p.get("proof") and p["proof"] != hashlib.sha256(png).hexdigest():
+            return jsonify(error="proof_changed"), 409
+        data["output"] = store_media(png)["id"]
     if kind == "shelf" and (
         not isinstance(data.get("shelves"), list)
         or not all(x in ("user","xiaxia","shared") for x in data["shelves"])
@@ -580,7 +626,14 @@ def media_bytes(raw):
         with Image.open(io.BytesIO(raw), formats=("JPEG", "PNG", "WEBP")) as image:
             if image.width * image.height > 18000000:
                 raise ValueError
-            image = ImageOps.exif_transpose(image).convert("RGB")
+            image = ImageOps.exif_transpose(image)
+            if "A" in image.getbands() or "transparency" in image.info:
+                rgba = image.convert("RGBA")
+                image = Image.new("RGB", rgba.size, "white")
+                image.paste(rgba, mask=rgba.getchannel("A"))
+            else:
+                image = image.convert("RGB")
+            image.info.clear()
             out = io.BytesIO()
             image.save(out, "PNG")
             if out.tell() > 32 * 1024**2:
@@ -609,6 +662,12 @@ def store_media(raw):
 @api_or_session_required
 def assets():
     offset = max(0, int(request.args.get("offset", 0)))
+    if request.args.get("photos") == "1":
+        rows = db.fetch_all("""select id,mime,author,created_at from study_media m
+            where mime='image/png' and not exists (select 1 from study_versions v
+                where v.kind='excerpt' and v.data->>'output'=m.id::text)
+            order by created_at desc,id limit 13 offset %s""",(offset,))
+        return jsonify(items=rows[:12],more=len(rows)>12)
     rows = db.fetch_all(
         "select id,mime,author,created_at from study_media order by created_at desc,id limit 51 offset %s",
         (offset,),
@@ -637,6 +696,13 @@ def media(key):
         payload = storage.download_bytes(row["object_path"])
     except storage.ObjectStorageError:
         return jsonify(error="private_storage_unavailable"), 502
+    if request.args.get("thumb")=="1" and row["mime"]=="image/png":
+        with Image.open(io.BytesIO(payload), formats=("PNG",)) as image:
+            image.thumbnail((320,320))
+            buf=io.BytesIO()
+            image.convert("RGB").save(buf,"JPEG",quality=85)
+            buf.seek(0)
+            return send_file(buf,mimetype="image/jpeg")
     return send_file(
         io.BytesIO(payload),
         mimetype=row["mime"],

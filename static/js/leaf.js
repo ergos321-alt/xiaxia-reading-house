@@ -104,22 +104,24 @@ const THEMES = {
       ) || 19;
     const unit = size + Number(d.tracking || 0),
       margin = Number(d.margin);
-    const want = Math.min(280, Math.max(200, Math.round(innerWidth * 0.235)));
+    // Mobile innerWidth can include the previous spread's overflowing content after rotation.
+    const viewport = document.documentElement.clientWidth || window.innerWidth;
+    const want = Math.min(280, Math.max(200, Math.round(viewport * 0.235)));
     rail =
       d.notes === "开启" &&
       d.marks !== "纯正文" &&
-      innerWidth >= 740 &&
-      innerWidth - want - 2 * margin - 64 >= 18 * unit
+      viewport >= 740 &&
+      viewport - want - 2 * margin - 64 >= 18 * unit
         ? want
         : 0;
-    const space = innerWidth - (rail ? rail + 52 : 0);
+    const space = viewport - (rail ? rail + 52 : 0);
     const spread =
       d.columns === "双页" &&
       space >= 38 * unit + 2 * margin + 40 &&
-      innerWidth > innerHeight;
+      viewport > innerHeight;
     const width = Math.min(
       space,
-      (spread ? 70 : rail && innerWidth < 1200 ? 30 : 35) * unit + 2 * margin + (spread ? 40 : 0),
+      (spread ? 70 : rail && viewport < 1200 ? 30 : 35) * unit + 2 * margin + (spread ? 40 : 0),
     );
     body.classList.toggle("spread", spread);
     body.classList.toggle("with-rail", !!rail);

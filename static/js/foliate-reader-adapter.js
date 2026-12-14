@@ -614,6 +614,7 @@ export class FoliateReaderAdapter {
         session.pageAfter = this.getCurrentLocator()
         const detail = {
             quote,
+            displayLines: session.doc.getSelection()?.toString(),
             text,
             cfi,
             href: actualHref,

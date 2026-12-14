@@ -23,6 +23,7 @@ let book = null
 let source = null
 let bridgeReady = false
 let savedSelection = null
+let excerptLines = null
 let pendingSelectionSnapshot = null
 let selectionEpoch = 0
 let selectionSuppressedUntil = 0
@@ -629,6 +630,7 @@ adapter.onSelection(detail => {
         return
     }
     const epoch = ++selectionEpoch
+    excerptLines = detail.displayLines
     savedSelection = {
         engine: 'foliate-js', engine_adapter_version: 1, bridge_version: 1,
         source_sha256: source.book.source_sha256,
@@ -682,7 +684,7 @@ $('#highlight-selection').addEventListener('click', () => {
     const snapshot = savedSelection && structuredClone(savedSelection)
     saveAnnotation('', snapshot)
 })
-$('#excerpt-selection')?.addEventListener('click',()=>savedSelection&&window.studio({engine_locator:structuredClone(savedSelection)},bookId))
+$('#excerpt-selection')?.addEventListener('click',()=>savedSelection&&window.studio({engine_locator:structuredClone(savedSelection)},bookId,null,excerptLines))
 $('#note-selection').addEventListener('click', openNewNote)
 $('#note-form').addEventListener('submit', async event => {
     event.preventDefault()

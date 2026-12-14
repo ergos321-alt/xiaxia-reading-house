@@ -348,7 +348,7 @@ def listStudy(kind: str | None = None, book_id: UUID | None = None, parent: UUID
 def saveStudy(kind: Literal["room","decor","note","wish","shelf","shelf_group","bookmark","letter","journal","collection","music","reply","excerpt","template","round","highlight"],
               data: dict[str,Any], id: UUID, version: int = 0, book_id: UUID | None = None,
               parent: UUID | None = None, archived: bool = False, read: bool = False) -> dict[str, Any]:
-    """Create with fresh UUID or replace using returned id/version. data: title,text,media,tags,x,y; bookmark: book_id and data.cfi or data.chapter + data.block; shelf_group: title; shelf: book_id, shelves array user/xiaxia/shared and groups array of shelf_group IDs, rank, tags; excerpt/highlight: source canonical range. Reply parent=trace ID. Letters are immutable; recipient sets read."""
+    """Create with fresh UUID or replace using returned id/version. data: title,text,media,tags,x,y; bookmark: book_id and data.cfi or data.chapter + data.block; shelf_group: title; shelf: book_id, shelves array user/xiaxia/shared and groups array of shelf_group IDs, rank, tags; excerpt/highlight: source canonical range. For an excerpt, data.style.print can be tide, mist, garden, orchard, cape, home (notes=true for same-range comments), iris, snow, hare, original or mount (last two require data.media). Optional data.lines preserves matching line breaks. Existing style.edition still supported. Reply parent=trace ID. Letters are immutable; recipient sets read."""
     return _request("POST","/api/study",body={k:str(v) if isinstance(v,UUID) else v for k,v in locals().items()})
 
 

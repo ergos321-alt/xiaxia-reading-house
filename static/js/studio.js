@@ -76,6 +76,14 @@ window.studio = async function (source, book_id, old) {
     fields.notes.disabled = true;
   }
   const $ = (sel) => dialog.querySelector(sel);
+  const prints = document.createElement("button");
+  prints.type = "button";
+  prints.textContent = "插画版式";
+  $(".bar").append(prints);
+  prints.onclick = () => {
+    dialog.close();
+    window.studio(source, book_id, old, old?.data.lines, true);
+  };
   const advanced = $("aside"),
     include = $("#include"),
     save = $("footer button");

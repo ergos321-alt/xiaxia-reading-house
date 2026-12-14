@@ -37,11 +37,39 @@ def verify(application):
         stage = "r2"
         from r2_assets import DIGESTS
         for key in DIGESTS:
-            get("/study/" + key)
+            if not key.startswith("prints/"):
+                get("/study/" + key)
         from editions import render
         for key in ("photo","calendar","almanac"):
             render(key, "R2", None, "", "", "2026-12-14", [], None)
         print("Study check: R2 private layers and PNG passed", flush=True)
+        stage = "illustrated editions"
+        import prints
+        import database
+        from reading import _chapter_blocks
+        for key in prints.TITLES:
+            prints.compose(key, "清风", "试印", "", small=True)
+        print("Study check: nine private illustrations passed", flush=True)
+        # Read-only, in process. Never store a proof or log text, IDs or images.
+        with application.app_context():
+            row = database.fetch_one(
+                "select book_id,id,content_html from chapters where content_html<>'' limit 1"
+            )
+        if row:
+            block = next((r for r in _chapter_blocks(row["content_html"]) if r["text"].strip()), None)
+            if block:
+                ref = dict(chapter_id=str(row["id"]), start_block_id=block["block_id"],
+                           end_block_id=block["block_id"], start_offset=0, end_offset=len(block["text"][:32]))
+                resp = web.post("/api/study/preview", base_url=base, json={
+                    "book_id":str(row["book_id"]), "data":{"source":ref, "style":{"print":"tide"}}
+                })
+                if resp.status_code != 200 or not resp.headers.get("X-Proof"):
+                    raise RuntimeError()
+                with Image.open(io.BytesIO(resp.data)) as pic:
+                    if pic.width!=1440 or pic.format!="PNG":
+                        raise RuntimeError()
+                    pic.verify()
+                print("Study check: anchored PNG preview passed", flush=True)
         stage = "covers"
         books = get("/api/books").get_json()["books"]
         stage = "life"

@@ -797,7 +797,12 @@ if ($("#full"))
     document.fullscreenElement
       ? document.exitFullscreen()
       : document.documentElement.requestFullscreen();
-window.onmessage = (e) => {
+window.onmessage = async (e) => {
+  if (e.origin === location.origin && e.source === frame.contentWindow &&
+      (e.data?.refreshPrints || e.data?.study === "excerpt")) {
+    await refresh();
+    if (e.data?.refreshPrints) return;
+  }
   if (
     e.origin === location.origin &&
     e.source === frame.contentWindow &&
