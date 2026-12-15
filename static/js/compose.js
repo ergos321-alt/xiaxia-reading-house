@@ -233,10 +233,6 @@ export function render(key, d, im, scale = 1) {
     width = 882;
     z = short ? 63 : long ? 48 : 53;
   }
-  if (key === "tide" && short) {
-    z = 72;
-    tracking = 6;
-  }
   if (
     key === "mist" &&
     glyphs(title + author).length < 8 &&
@@ -375,28 +371,20 @@ export function render(key, d, im, scale = 1) {
     const y = ih * 0.42 + (h - ih * 0.56 - group) * 0.5;
     paint(c, b, al === "left" ? 110 : 540, y, "#292a2a", al);
     paint(c, credit, al === "left" ? 110 : 540, y + b.h + 85, "#913d24", al);
-  } else if (["tide", "mist", "cape"].includes(key)) {
-    const night = key === "tide",
-      ink = night ? "#fff2ce" : key === "cape" ? "#123452" : "#322e28";
-    const reserve = ih * { tide: 0.52, mist: 0.86, cape: 0.64 }[key];
+  } else if (["mist", "cape"].includes(key)) {
+    const ink = key === "cape" ? "#123452" : "#322e28";
+    const reserve = ih * { mist: 0.86, cape: 0.64 }[key];
     const h = Math.ceil(
       Math.max(key === "mist" ? 1350 : ih, group + reserve + 238),
     );
-    c = board(h, night ? "#050826" : "#faf0dc", scale);
+    c = board(h, "#faf0dc", scale);
     lower(c, im, h, key === "mist" ? 0.15 : 0.28);
     let y = (h - reserve - group) * 0.5,
       x = al === "center" ? 540 : (W - width) / 2;
     paint(c, b, x, y, ink, al);
-    if (night || key === "mist")
-      rule(
-        c,
-        x - (al === "center" ? 35 : 0),
-        y + b.h + 54,
-        70,
-        2.5,
-        night ? "#d3ad69" : "#a35738",
-      );
-    paint(c, credit, x, y + b.h + 106, night ? "#e2c998" : ink, al);
+    if (key === "mist")
+      rule(c, x - (al === "center" ? 35 : 0), y + b.h + 54, 70, 2.5, "#a35738");
+    paint(c, credit, x, y + b.h + 106, ink, al);
   } else if (key === "garden") {
     const extra = Math.max(0, Math.ceil(group + 180 - ih * 0.65)),
       h = ih + extra;
@@ -518,3 +506,5 @@ export function render(key, d, im, scale = 1) {
   }
   return c.canvas;
 }
+
+export { rows, face, board, rule };

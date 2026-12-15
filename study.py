@@ -124,7 +124,13 @@ def private(response):
         "private, max-age=3600"
         if response.status_code == 200
         and request.endpoint
-        in {"study.print_layer", "study.art", "study.room_layer", "study.shelf_layer"}
+        in {
+            "study.edition_layer",
+            "study.print_layer",
+            "study.art",
+            "study.room_layer",
+            "study.shelf_layer",
+        }
         else "private, no-store"
     )
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -289,7 +295,8 @@ def render_excerpt(book, data, picker=None, photo=None):
         data["author"] = info["author"]
     if style.get("notes") and (
         picker == "art"
-        or key == "home"
+        or key in ("home", "moon")
+        or picker == "context"
         or not key
         and not picker
         and (not layout or layout in ("pair", "duet"))
@@ -346,7 +353,7 @@ def render_excerpt(book, data, picker=None, photo=None):
                         info["title"] or "",
                         info["author"] or "",
                         photo,
-                        notes if template == "home" else (),
+                        notes if template in ("home", "moon") else (),
                         small=True,
                     )
                     buf = io.BytesIO()
@@ -392,7 +399,7 @@ def render_excerpt(book, data, picker=None, photo=None):
 @bp.get("/study/prints/<key>")
 @web_required
 def print_layer(key):
-    if key not in prints.TITLES:
+    if key not in prints.HASHES:
         raise ValueError
     if request.args.get("thumb") == "1":
         return send_file(io.BytesIO(print_thumb(key)), mimetype="image/jpeg")
@@ -407,8 +414,11 @@ def print_thumb(key):
 
 
 def print_context(book, data):
-    key = data["style"]["print"]
-    if key not in prints.TITLES and key not in prints.PHOTOS:
+    from editions import conf
+
+    style = data["style"]
+    key = style.get("print")
+    if not key and style.get("edition") not in conf and not style.get("theme"):
         raise ValueError
     context = render_excerpt(book, data, "context")
     context["proof"] = hashlib.sha256(
@@ -423,9 +433,11 @@ def context():
     p = request.json
     book = uid(p["book_id"])
     anchor(book, p["data"], uid(p.get("id")))
-    return jsonify(
-        **print_context(book, p["data"]), layouts=list(prints.TITLES.items())
+    ctx = print_context(book, p["data"])
+    ctx["moon"] = prints.moon_layout(
+        ctx["text"], ctx["title"], ctx["author"], ctx["notes"]
     )
+    return jsonify(**ctx, layouts=list(prints.TITLES.items()))
 
 
 def submission():
@@ -557,7 +569,7 @@ def save():
     if kind == "excerpt" and not reuse:
         if "finished" in request.files:
             style = data["style"]
-            if style.get("print") not in prints.PHOTOS:
+            if style.get("print") and style["print"] not in prints.PHOTOS:
                 data["media"] = None
             if data.get("media") and not db.fetch_one(
                 "select 1 from study_media where id=%s and mime like 'image/%%'",

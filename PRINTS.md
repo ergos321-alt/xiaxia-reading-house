@@ -1,14 +1,20 @@
-# 插画书摘
+# 书摘工作室
 
-阅读器、笔迹和画廊沿用 window.studio。新建默认打开插画预览。更换模板中可选插画、自己的图片或经典版式。保存成功后可下载当前 PNG，也可以查看画廊、收藏、放入相框。以前的作品仍使用原来的版式重编，切换到插画版式后会追加修订。打开经典编辑器时尚未保存的选项不会自动迁移。
+阅读器、笔迹与画廊都从 window.studio 打开。默认选中「生根的月亮」。更换模板后，底部抽屉保留，横向浏览插画、图片或五类经典版式。再次点选同一经典类别或「换版」可切换变体。高级设置提供纸色、自由排版及私人模板。
 
-## 服务契约
+## 数据与隐私
 
-沿用 POST /api/study/preview 和 saveStudy(kind="excerpt")。提供 book_id、稳定 id、data.source（阅读器的 engine_locator 或 chapter_id、start_block_id、start_offset、end_block_id、end_offset）、data.style.print。编辑时带现有 version。插画键如下。
+浏览器通过 POST /api/study/print-context 取得经原文定位校验的文字、作者、可选同段感想、月亮版心数据和 proof。开启防剧透时不请求感想。正文与分行展示分别保存在 data.text 和 data.lines。插画、照片、十种经典版式和自由排版使用同一张 Canvas 预览和导出，宽 1080，长文自动延展。系统字体可能影响字形。过长选文会提示分段。
+
+下载使用本地 JPEG，不创建记录。临时选图只使用本地对象 URL，退出后释放。主动收藏时向 /api/study 发送 multipart 的 payload 和 finished，服务端重验定位、元数据和版本，检查 JPEG 并清除元数据。仅保存成品时，重开可以下载原成品，重新排版需要重新选择临时原图。主动保存私人模板才写入可复用图片。历史版本、归档、恢复、共享文件保护及永久删除沿用原数据模型。已退役的模板按独立成品文件显示。
+
+## 兼容接口
+
+MCP saveStudy(kind="excerpt") 与 POST /api/study/preview 保留服务端 PNG 排版。提供 book_id、稳定 id、data.source（engine_locator 或 chapter_id、start_block_id、start_offset、end_block_id、end_offset）和 data.style.print。编辑时传现有 version。使用 data.style.edition 时省略 print。
 
 |键|名称|
 |---|---|
-|tide|星河夜车|
+|moon|生根的月亮|
 |mist|空山|
 |garden|石榴花笺|
 |orchard|在花园里|
@@ -17,14 +23,12 @@
 |iris|鸢尾手记|
 |snow|雪野|
 |hare|草间小志|
-|original / mount|照片原幅 / 留白，另传 data.media，使用 uploadStudyMedia 或 listStudyMedia 的图片 ID|
+|original / mount|照片原幅或留白，另传 data.media|
 
-灯下对读使用 data.style.notes=true 读取该书同章、同段、相同选区的批注与感想。开启防剧透的网页不请求附言。data.lines 是可选的展示分行，仅在匹配校验后的选文时有效。data.text 由服务器确定。旧版 style.edition 与新键互斥。预览返回 X-Proof，保存请求顶层可传 proof，若图片内容改变会返回 409 proof_changed。模板抽屉调用同一预览端点的 picker=art 或 picker=photos，缩略图不写入媒体库。
-
-最终 PNG 宽 1440，单图最多 1800 万像素。过长会明确提示换版或分段。原图走私有媒体库，GET /api/study/media?photos=1 分页返回可重用照片，排除画廊输出。照片格式为 PNG、JPEG 或 WebP。原图与导出都仅对已授权身份可读。
+moon 与 home 支持 data.style.notes=true。经典版式键见 static/editions/templates.json。服务端旧预览返回 X-Proof，保存时可传 proof 防止感想变化。浏览器的上下文摘要仅核对原文和感想，不能验证用户提交图像中的文字。
 
 ## 资源与发布
 
-不改数据库结构。交付素材只进现有 reading_private.art。prints.json 保存九幅 WebP 的 SHA-256。与 R2 使用相同的 r2/<摘要> 键，按 part 升序拼接并校验摘要。使用同一素材时不重复入库。没有素材库的环境可以使用测试替身验证排版和数据约束。不要上传私人素材到公开仓库。
+prints.json 记录九幅图版、moon-paper 和 rail 的 SHA-256。资源仅存于现有 reading_private.art，键为 r2/ 加摘要，按 part 升序拼接。月亮图版需保留整幅透明留白，纸纹沿纵向重复，图版只画一次。服务器根据 R2 参考程序计算文字坐标，Canvas 和旧接口共用。rail 是九个插画和五个经典入口的 144px 横向缩略图条，新增键未在条内时按需使用 thumb=1。不得提交私有图片、样张、测试选文或连接凭据。
 
-回滚应用时重新部署前一版本 59701fa，保留 study_versions、study_media、私有图片和所有原文记录。旧版画廊可以展示已存的 PNG，回滚期间请勿用旧编辑器覆盖新版作品。前滚后按 edition_version=3 恢复新版编辑。没有破坏性数据库回滚步骤。
+无需数据库结构迁移。上线前运行 release_check.py，切换后确认新服务和插画、经典版式均正常，旧实例退出后方可回收已停用的旧图版。回滚到 1b6de6f 前必须保证对应版本 prints.json 的原图已在私有库中。禁止删除历史成品、原图素材及 study_versions 记录来回退代码。

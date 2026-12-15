@@ -15,7 +15,7 @@ from test_study import local
 @pytest.fixture
 def illustrations(monkeypatch):
     def art(key):
-        assert key.split("/")[-1] in prints.TITLES
+        assert key.split("/")[-1] in prints.HASHES
         buf = io.BytesIO()
         size = (
             (180, 120)
@@ -60,7 +60,7 @@ def test_text_boundaries():
     assert all(
         line[0] not in prints.CLOSE and line[-1] not in prints.OPEN for line in rows
     )
-    assert set(prints.TITLES) == set(prints.HASHES)
+    assert set(prints.TITLES) | {"rail", "moon-paper"} == set(prints.HASHES)
     with pytest.raises(prints.TooLong):
         prints.compose("iris", "月" * 20001, "", "")
     with pytest.raises(ValueError):
@@ -176,7 +176,7 @@ def test_local_print_and_cleanup(local, monkeypatch):
     assert save("blue").status_code == 409 and not objects
     p["proof"] = context["proof"]
     first = save("blue").json["item"]
-    assert save("blue").json["item"] == first and len(objects)==1
+    assert save("blue").json["item"] == first and len(objects) == 1
     p["version"] = 1
     latest = save("red").json["item"]
     assert len(objects) == 2
@@ -246,3 +246,77 @@ def test_private_template_delete_retry(local, monkeypatch):
     assert web.delete(base + "/" + key, json=dict(confirm=key)).json["removed"] == 1
     assert removed == ["study/" + key]
     assert ai.get(base + "/" + key).status_code == 404
+
+
+def test_moon_reference_and_shared_notes(illustrations):
+    assert next(iter(prints.TITLES)) == "moon" and len(prints.TITLES) == 9
+    plan = prints.moon_layout("月光。\n\n生根。\n静静地。", "", "夜", [])
+    assert plan["moon"] == (0, 0, 1536) and plan["height"] == 2048
+    assert [item[2] for item in plan["lines"][2:5]] == [963, 1274, 1419]
+    assert plan["lines"][-1][:3] == ("001", 1363, 1924)
+    text = "长夜里，窗下的藤蔓沿着砖墙生长。" * 46
+    notes = [("甲", "文字" * 25, "11:20"), ("乙", "共读", "11:21")]
+    long = prints.moon_layout(text, "青苔", "叶", notes)
+    assert long["moon"] == (704, 0, 810)
+    assert long["height"] > prints.moon_layout(text, "青苔", "叶", [])["height"]
+    assert text == "".join(s for s, x, *_ in long["lines"] if x == 111)
+    assert [s for s, x, *_ in long["lines"] if x == 112] == ["N.  01", "N.  02"]
+    assert long["lines"][-1][2] == long["height"] - 124
+    for name in ["moon", "moon-paper", "rail"]:
+        assert len(prints.HASHES[name]) == 64
+
+
+def test_classic_browser_proofs_and_retired_output(local, monkeypatch):
+    import json
+
+    web, _ = local
+    ch = database.fetch_one("select * from chapters order by created_at limit 1")
+    block = _chapter_blocks(ch["content_html"])[0]["block_id"]
+    ref = dict(
+        chapter_id=str(ch["id"]),
+        start_block_id=block,
+        end_block_id=block,
+        start_offset=0,
+        end_offset=3,
+    )
+    p = dict(
+        kind="excerpt",
+        book_id=str(ch["book_id"]),
+        id=str(uuid4()),
+        data=dict(source=ref, style=dict(print="moon", notes=True)),
+    )
+    api = "/api/study"
+    ctx = web.post(api + "/print-context", json=p).json
+    assert ctx["layouts"][0] == ["moon", "生根的月亮"]
+    assert (
+        not web.application.test_client().get("/study/prints/moon").status_code == 200
+    )
+    assert web.get("/study/prints/retired").status_code == 400
+    import editions
+
+    monkeypatch.setattr(
+        editions, "render", lambda *a: pytest.fail("duplicate server render")
+    )
+    for i, k in enumerate(editions.conf):
+        p.update(version=i, proof=ctx["proof"])
+        p["data"]["style"] = dict(edition=k, notes=True)
+        pic = io.BytesIO()
+        Image.new("RGB", (1080, 1340), "white").save(pic, "JPEG")
+        pic.seek(0)
+        result = web.post(
+            api, data=dict(payload=json.dumps(p), finished=(pic, "saved.jpg"))
+        )
+        assert result.status_code == 200
+        item = result.json["item"]
+        assert item["data"]["style"]["edition"] == k
+    # Simulate an earlier edition with a removed art key. Only the finished
+    # media file and existing revision are needed for download and restore.
+    with database.transaction() as c:
+        c.execute(
+            "update study_versions set data=jsonb_set(data,'{style}',%s::jsonb) where id=%s",
+            (json.dumps({"print": "retired"}), p["id"]),
+        )
+    item["data"]["style"] = {"print": "retired"}
+    restored = web.post(api, json=dict(item, archived=True))
+    assert restored.status_code == 200
+    assert web.get(api + "/media/" + item["data"]["output"]).mimetype == "image/jpeg"

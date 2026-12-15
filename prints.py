@@ -14,7 +14,7 @@ import r2_assets
 ROOT = Path(__file__).parent
 HASHES = json.loads((ROOT / "prints.json").read_text())
 TITLES = dict(
-    tide="星河夜车",
+    moon="生根的月亮",
     mist="空山",
     garden="石榴花笺",
     orchard="在花园里",
@@ -125,7 +125,7 @@ def illustration(key, photo, small):
     if key in PHOTOS:
         if not photo:
             raise ValueError
-        with Image.open(io.BytesIO(photo), formats=("PNG","JPEG")) as src:
+        with Image.open(io.BytesIO(photo), formats=("PNG", "JPEG")) as src:
             return src.convert("RGB")
     if small:
         return small_art(key)
@@ -138,6 +138,10 @@ def compose(key, text, title, author, photo=None, comments=(), small=False):
         raise ValueError
     if len(text) + sum(len(r[1]) for r in comments) > 20000:
         raise TooLong
+    if key == "moon":
+        return draw_moon(
+            moon_layout(text, title, author, comments), 270 if small else 1440
+        )
     scale = 0.25 if small else 4 / 3
 
     def u(x):
@@ -213,8 +217,6 @@ def compose(key, text, title, author, photo=None, comments=(), small=False):
         width, z = 834, 66 if short else 48 if long else 51
     elif key == "orchard":
         width, z = 882, 63 if short else 48 if long else 53
-    elif key == "tide" and short:
-        z, spacing = 72, 6
     elif key == "snow":
         z = 60 if short else 48 if long else 54
     align = "left" if long or key in ("hare", "cape") else "center"
@@ -268,23 +270,22 @@ def compose(key, text, title, author, photo=None, comments=(), small=False):
         )
         pen(x, y + 25, "共", 34, "#9a3828", "center")
         pen(x, y + 61, "讀", 34, "#9a3828", "center")
-    elif key in ("tide", "mist", "cape"):
-        night = key == "tide"
-        reserve = ih * dict(tide=0.52, mist=0.86, cape=0.64)[key]
+    elif key in ("mist", "cape"):
+        reserve = ih * dict(mist=0.86, cape=0.64)[key]
         h = max(1350 if key == "mist" else ih, group + reserve + 238)
         canvas = board(h, "#faf0dc")
         extend(h, 0.04, 0.14 if key == "mist" else 0.28)
         y = (h - reserve - group) / 2
-        ink = dict(tide="#fff2ce", cape="#123452", mist="#322e28")[key]
+        ink = dict(cape="#123452", mist="#322e28")[key]
         paint(b, x, y, ink, align)
         if key != "cape":
             line(
                 x - (35 if align == "center" else 0),
                 y + b.h + 54,
                 70,
-                "#d3ad69" if night else "#a35738",
+                "#a35738",
             )
-        paint(credit, x, y + b.h + 106, "#e2c998" if night else ink, align)
+        paint(credit, x, y + b.h + 106, ink, align)
     elif key in ("garden", "snow"):
         garden = key == "garden"
         h = max(ih, group + (ih * 0.35 + 180 if garden else ih * 0.58 + 185))
@@ -398,3 +399,118 @@ def compose(key, text, title, author, photo=None, comments=(), small=False):
         paint(b, x, y, ink, align)
         paint(credit, 1080 - x, y + b.h + 85, accent, "right" if long else align)
     return canvas
+
+
+# RootedMoon R2. One set of metrics for Canvas and server-side exports.
+def moon_wrap(t, z, w):
+    while t:
+        n = 0
+        a = 0
+        for c in t:
+            a += advance(c, z, False)
+            if a > w:
+                break
+            n += 1
+        while 0 < n < len(t) and (
+            t[n] in "，。：；、？！）》】」』”’…％"
+            or t[n - 1] in "（“‘《【「『"
+            or t[n - 1 : n + 1] in ("——", "……")
+        ):
+            n -= 1
+        if (
+            0 < len(t) - n <= 2
+            and n > 4
+            and t[n - 2] not in "，。？！、”》"
+            and t[n - 3] not in "《“"
+        ):
+            n -= 2
+        n = max(1, n)
+        yield t[:n]
+        t = t[n:]
+
+
+black = "#393637"
+blue = "#46414a"
+purple = "#726771"
+
+
+def moon_layout(t, title, author, notes, label=""):
+    lines = []
+
+    def add(s, x, y, z, c=black, f="cn", track=0):
+        lines.append((s, x, y, z, c, f, track))
+
+    def block(s, x, y, z, w, h, c=black):
+        for i, p in enumerate(s.split("\n")):
+            if i:
+                y += 36
+            if not p:
+                y += h // 2
+            for line in moon_wrap(p, z, w):
+                add(line, x, y, z, c)
+                y += h
+        return y
+
+    add("SPECIMENS OF DREAMS", 99, 132, 24, black, "roman", 9)
+    add("I. LUNA RADICATA", 99, 182, 24, blue, "italic", 11)
+    rows = t.split("\n")
+    r = [s for s in rows if s]
+    credit = "  ·  ".join(
+        filter(None, [author, "《" + title + "》" if title else label])
+    )
+    if (
+        1 <= len(r) <= 3
+        and len(rows) <= 4
+        and all(len(a) <= b for a, b in zip(r, [7, 7, 8][-len(r) :]))
+        and len(credit) <= 16
+    ):
+        mx, my, mw = 0, 0, 1536
+        slots = [(104, 963, 62, 13), (108, 1274, 57, 15), (227, 1419, 57, 16)]
+        if len(r) == 2:
+            slots.pop(1)
+        for s, (x, y, z, b) in zip(r, slots[-len(r) :]):
+            add(s, x, y, z, black, "cn", b)
+        add(credit, 109, 1607, 30, purple, "cn", 8)
+        y = 1818
+    else:
+        mx, my, mw = 704, 0, 810
+        y = block("《" + title + "》" if title else label, 94, 462, 54, 704, 88)
+        y = block(author, 110, y + 15, 39, 675, 71, purple)
+        y = block(t, 111, max(952, y + 215), 62, 1314, 112)
+    for i, (who, msg, *_) in enumerate(notes):
+        y += 82
+        add("N.  %02d" % (i + 1), 112, y, 30, purple, "italic", 3)
+        yy = block(who, 110, y + 80, 46, 218, 78, purple)
+        y = max(yy, block(msg, 351, y, 54, 1060, 97, blue))
+    H = y + 230
+    add("LIN & ZHANG PRESS", 104, H - 124, 19, blue, "roman", 9)
+    add("001", 1363, H - 124, 26, blue, "roman", 12)
+
+    return dict(height=H, moon=(mx, my, mw), lines=lines)
+
+
+def draw_moon(plan, width):
+    scale = width / 1536
+    h = math.ceil(plan["height"] * scale)
+    if plan["height"] > 22000 or width * h > 18000000:
+        raise TooLong
+
+    def u(v):
+        return round(v * scale)
+
+    result = Image.new("RGB", (width, h))
+    with Image.open(io.BytesIO(r2_assets.asset("prints/moon-paper"))) as paper:
+        tile = paper.resize((width, width), Image.Resampling.LANCZOS)
+        for y in range(0, h, width):
+            result.paste(tile, (0, y))
+    x, y, w = plan["moon"]
+    with Image.open(io.BytesIO(r2_assets.asset("prints/moon"))) as plate:
+        a = plate.convert("RGBA").resize((u(w), u(w * 4 / 3)), Image.Resampling.LANCZOS)
+        result.paste(a, (u(x), u(y)), a)
+    draw = ImageDraw.Draw(result)
+    for text, x, y, size, color, face, spacing in plan["lines"]:
+        f = font(u(size), False)
+        for part in list(text) if spacing else [text]:
+            draw.text((u(x), u(y)), part, font=f, fill=color, anchor="ls")
+            x += advance(part, size, False) + spacing if spacing else 0
+    return result

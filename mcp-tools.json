@@ -936,7 +936,7 @@
     }
   },
   "saveStudy": {
-    "description": "Create with fresh UUID or replace using returned id/version. data: title,text,media,tags,x,y; bookmark: book_id and data.cfi or data.chapter + data.block; shelf_group: title; shelf: book_id, shelves array user/xiaxia/shared and groups array of shelf_group IDs, rank, tags; excerpt/highlight: source canonical range. For an excerpt, data.style.print can be tide, mist, garden, orchard, cape, home (notes=true for same-range comments), iris, snow, hare, original or mount (last two require data.media). Optional data.lines preserves matching line breaks. Existing style.edition still supported. Reply parent=trace ID. Letters are immutable; recipient sets read.",
+    "description": "Create with fresh UUID or replace using returned id/version. data: title,text,media,tags,x,y; bookmark: book_id and data.cfi or data.chapter + data.block; shelf_group: title; shelf: book_id, shelves array user/xiaxia/shared and groups array of shelf_group IDs, rank, tags; excerpt/highlight: source canonical range. For an excerpt, data.style.print can be moon (notes=true for same-range comments), mist, garden, orchard, cape, home (notes=true for same-range comments), iris, snow, hare, original or mount (last two require data.media). Optional data.lines preserves matching line breaks. Existing style.edition still supported. Reply parent=trace ID. Letters are immutable; recipient sets read.",
     "input": {
       "properties": {
         "kind": {

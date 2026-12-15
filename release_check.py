@@ -47,6 +47,7 @@ def verify(application):
         import prints
         import database
         from reading import _chapter_blocks
+        get("/study/prints/rail")
         for key in prints.TITLES:
             prints.compose(key, "清风", "试印", "", small=True)
         print("Study check: nine private illustrations passed", flush=True)
@@ -61,7 +62,7 @@ def verify(application):
                 ref = dict(chapter_id=str(row["id"]), start_block_id=block["block_id"],
                            end_block_id=block["block_id"], start_offset=0, end_offset=len(block["text"][:32]))
                 resp = web.post("/api/study/preview", base_url=base, json={
-                    "book_id":str(row["book_id"]), "data":{"source":ref, "style":{"print":"tide"}}
+                    "book_id":str(row["book_id"]), "data":{"source":ref, "style":{"print":"moon"}}
                 })
                 if resp.status_code != 200 or not resp.headers.get("X-Proof"):
                     raise RuntimeError()

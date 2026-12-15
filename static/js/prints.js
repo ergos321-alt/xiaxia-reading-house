@@ -1,8 +1,7 @@
-// Both entry points open the same modal. Pre-v3 records retain their original editor.
+// One local proof and one save menu for all editions.
 (() => {
-  const classic = window.studio;
   const colors = {
-    tide: "#b9ccd6",
+    moon: "#c9c6c8",
     garden: "#e0cab1",
     mist: "#c4cec0",
     orchard: "#d3d9bc",
@@ -62,21 +61,29 @@
     lines,
     upgrade = false,
   ) {
-    if (old && !old.data.style?.print && !upgrade)
-      return classic(source, book_id, old);
     const raw =
       lines ||
       old?.data.lines ||
       source.selected_text ||
       source.engine_locator?.text?.highlight ||
       "";
-    const verse =
-      /^[\p{Script=Han}，。、！？]+(?:\n[\p{Script=Han}，。、！？]+){2,5}$/u.test(
-        raw,
-      ) && raw.split("\n").every((l) => l.length <= 10);
+    const previous = old?.data.style || {};
+    const families = [
+      ["古典书笺", "letter", "thread", "藏书笺", "线装"],
+      ["文艺日历", "calendar", "almanac", "岁时", "月相"],
+      ["摄影书摘", "photo", "frame", "天光", "留影"],
+      ["双人共读", "pair", "duet", "两封短札", "对页"],
+      ["极简书摘", "minimal", "type", "句读", "巨字"],
+    ];
+    const family = (k) => families.find((f) => f[1] === k || f[2] === k);
+    const classic = (k) => k === "free" || !!family(k);
+    const usesPhoto = (k) =>
+      photoKey(k) || ["free", "photo", "frame"].includes(k);
     let key =
-      old?.data.style?.print ||
-      (verse ? "mist" : raw.length > 88 ? "orchard" : "tide");
+      old && !upgrade ? previous.print || previous.edition || "free" : "moon";
+    let tint = previous.tint || "",
+      day = previous.day || new Intl.DateTimeFormat("sv-SE").format(new Date());
+    const fields = {};
     let media = old?.data.media || null,
       candidate = media,
       proof,
@@ -95,7 +102,7 @@
     dialog.append(host);
     const root = host.attachShadow({ mode: "open" });
     root.innerHTML =
-      '<link rel="stylesheet" href="/static/css/prints.css?v=4">' +
+      '<link rel="stylesheet" href="/static/css/prints.css?v=5">' +
       '<main><header><button id="back" aria-label="返回">' +
       icon("M15 5 8 12l7 7") +
       "</button>书摘预览<span></span></header>" +
@@ -105,13 +112,12 @@
       '保存</button><i></i><button id="choose">' +
       icon("M4 6h13v15H4zM8 3h12v13M4 17l5-5 3 3 2-2 3 3") +
       "更换模板</button></footer></main>" +
-      '<dialog id="sheet" aria-label="更换模板"><div class="head"><strong>更换模板</strong><button aria-label="收起" class="dismiss">' +
+      '<dialog id="sheet" aria-label="更换模板"><div class="head"><nav><button id="art">插画</button><button id="photos">我的图片</button><button id="legacy">经典版式</button></nav><button aria-label="收起" class="dismiss">' +
       icon("M6 6l12 12M6 18 18 6") +
-      "</button></div>" +
-      '<nav><button id="art">插画</button><button id="photos">我的图片</button><button id="legacy">经典版式</button></nav>' +
-      '<section id="illustrations"><label><input type="checkbox" id="notes">灯下对读附同段感想</label><div id="list" class="grid"></div></section>' +
-      '<section id="custom" hidden><input id="file" type="file" hidden accept="image/png,image/jpeg,image/webp"><button class="upload">＋　从相册选图</button><div class="grid" id="formats"></div><button id="keep" hidden>保存为私人模板</button><p>私人素材</p><div id="history" class="grid"></div><button id="more" hidden>查看更多</button></section>' +
-      '<p id="hint" role="status"></p></dialog>' +
+      '</button></div><section id="illustrations"><div id="list" class="rail"></div></section>' +
+      '<section id="custom" hidden><div class="tools"><button class="upload">＋ 相册选图</button><button id="keep" hidden>保存为私人模板</button><div id="formats"></div></div><div id="history" class="rail"></div><button id="more" hidden>查看更多</button></section>' +
+      '<section id="editions" hidden><div id="families" class="rail"></div><div class="tools"><button id="variant"></button><button class="upload">选照片</button><button id="advanced">高级设置</button></div><div id="extras" hidden><div id="tints" class="tools"></div><button id="free">自由排版</button><section id="fields" hidden></section><div id="presets"><button id="preset">存为模板</button></div></div></section>' +
+      '<input id="file" type="file" hidden accept="image/png,image/jpeg,image/webp"><label id="noteLine"><input type="checkbox" id="notes">附同段感想</label><p id="hint" role="status"></p></dialog>' +
       '<dialog id="saved" aria-label="保存书摘"><div class="head"><strong>保存书摘</strong><button class="dismiss" aria-label="完成">' +
       icon("M6 6l12 12M6 18 18 6") +
       '</button></div><div class="actions"><a download="书摘.jpg">下载图片</a><button id="collect">收藏至画廊</button><button hidden id="gallery">查看画廊</button></div></dialog>';
@@ -139,7 +145,24 @@
     notes.checked = !notes.disabled && (old?.data.style?.notes ?? true);
     if (notes.disabled)
       $("label").lastChild.textContent = "防剧透已隐藏同段感想";
-    const payload = (k, pic, menu = false) => ({
+    const styleFor = (k) => {
+      const attach =
+        ["moon", "home", "pair", "duet"].includes(k) && noteAllowed();
+      if (k === "free")
+        return {
+          ...Object.fromEntries(
+            Object.entries(fields).map(([name, f]) => [
+              name,
+              f.type === "checkbox" ? f.checked : f.value,
+            ]),
+          ),
+          day,
+          notes: noteAllowed(),
+        };
+      if (classic(k)) return { edition: k, tint, day, notes: attach };
+      return { print: k, notes: attach };
+    };
+    const payload = (k, pic) => ({
       id,
       kind: "excerpt",
       version: revision?.version || 0,
@@ -150,8 +173,8 @@
         ...old?.data,
         source,
         lines: raw,
-        media: photoKey(k) ? pic : null,
-        style: { print: k, notes: (menu || k === "home") && noteAllowed() },
+        media: usesPhoto(k) ? pic : null,
+        style: styleFor(k),
       },
     });
     let img = $("#paper img");
@@ -166,23 +189,31 @@
           : Math.min(
               w,
               Math.max(
-                Math.min(330, w),
+                Math.min(sheet.open ? 185 : 330, w),
                 (h * (img.naturalWidth || img.width)) /
                   (img.naturalHeight || img.height),
               ),
             )) + "px";
     }
-    const observer = new ResizeObserver(fit);
+    const observer = new ResizeObserver(() => {
+      if (sheet.open)
+        $("main").style.setProperty("--drawer", sheet.offsetHeight + "px");
+      fit();
+    });
+    observer.observe(sheet);
     observer.observe($("#view"));
     function close() {
       if (!busy) dialog.close();
     }
     dialog.oncancel = (e) => {
-      if (busy) e.preventDefault();
+      if (busy || sheet.open) {
+        e.preventDefault();
+        if (sheet.open) sheet.close();
+      }
     };
     dialog.onclose = () => {
       controller.abort();
-      generation++;
+
       requestId++;
       for (const image of pending.values()) image.removeAttribute("src");
       pictures.clear();
@@ -201,7 +232,8 @@
       localPhotos = new Map(),
       pictures = new Map(),
       contexts = new Map();
-    const engine = import("./compose.js?v=4");
+    const engine = import("./compose.js?v=5"),
+      studio = import("./studio.js?v=5");
     const context = (withNotes) => {
       if (!contexts.has(withNotes)) {
         const body = payload("home", null);
@@ -210,6 +242,11 @@
           withNotes,
           request("/print-context", body)
             .then((r) => r.json())
+            .then((info) => {
+              if (withNotes && !info.notes.length)
+                contexts.set(false, Promise.resolve(info));
+              return info;
+            })
             .catch((e) => {
               contexts.delete(withNotes);
               throw e;
@@ -218,16 +255,15 @@
       }
       return contexts.get(withNotes);
     };
-    function picture(k, pic, small = false) {
-      const thumb = small && !pic && !pictures.has(k);
-      const name = photoKey(k) ? pic : thumb ? k + "-thumb" : k;
+    function picture(name) {
+      if (!name) return null;
       if (!pictures.has(name)) {
         const image = new Image();
-        image.src = photoKey(k)
-          ? localPhotos.has(pic)
-            ? pic
-            : base + "/media/" + pic
-          : "/study/prints/" + k + "?v=1" + (thumb ? "&thumb=1" : "");
+        image.src = localPhotos.has(name)
+          ? name
+          : name.startsWith("/")
+            ? name
+            : base + "/media/" + name;
         pending.set(name, image);
         const loaded = image
           .decode()
@@ -255,10 +291,27 @@
       );
     const collect = $("#collect"),
       keep = $("#keep");
-    async function preview(k, pic, message = "") {
+    let titles,
+      selected = key;
+    const artUrl = (k) => "/study/prints/" + k + "?v=2";
+    const editionUrl = (k) => "/study/editions/" + k;
+    function sourceFor(k, pic) {
+      if (usesPhoto(k))
+        return (
+          pic ||
+          (["photo", "frame"].includes(k) ? editionUrl("lake.jpg") : null)
+        );
+      if (k === "calendar") return editionUrl("ginkgo.png");
+      if (k === "almanac") return editionUrl("fog.jpg");
+      return classic(k) ? null : artUrl(k);
+    }
+    async function preview(k, pic = null, message = "") {
       const token = ++requestId;
+      selected = k;
+      const style = styleFor(k);
+      const src = sourceFor(k, pic);
       for (const [name, image] of pending) {
-        if (name !== k && name !== pic && !name.endsWith("-thumb")) {
+        if (name !== src && !(k === "moon" && name === artUrl("moon-paper"))) {
           pending.delete(name);
           pictures.delete(name);
           image.removeAttribute("src");
@@ -266,27 +319,50 @@
       }
       save.disabled = true;
       proof = output = null;
-      say("正在排版…");
-      sheet.close();
+      $("#preset").disabled = true;
+      say("");
+      const waiting = setTimeout(() => {
+        if (token === requestId) say("正在载入…");
+      }, 220);
+      highlight(k);
       try {
-        if (token > 1 && !pictures.has(pic || k)) {
+        if (token > 1) {
           await new Promise((r) => requestAnimationFrame(r));
           if (token !== requestId || !dialog.open) return;
         }
-        const original = photoKey(k) && !pic && old?.data.output;
+        const infoPromise = context(style.notes);
+        // Historic prints keep their stored image even after the plate retires.
+        const retired =
+          old &&
+          previous.print === k &&
+          !photoKey(k) &&
+          !Object.hasOwn(colors, k);
+        const original =
+          old?.data.output &&
+          (retired ||
+            (photoKey(k) && !pic) ||
+            (token === 1 && old.data.localPhoto && !pic));
         let next, metadata;
         if (original) {
-          next = await picture(k, original);
+          next = await picture(old.data.output);
+          infoPromise.then((info) => (titles = info.layouts)).catch(() => {});
         } else {
-          const [{ render }, info, art] = await Promise.all([
+          const [{ render }, helpers, info, art, paper] = await Promise.all([
             engine,
-            context(k === "home" && noteAllowed()),
-            picture(k, pic),
+            studio,
+            infoPromise,
+            picture(src),
+            k === "moon" ? picture(artUrl("moon-paper")) : null,
           ]);
           if (token !== requestId || !dialog.open) return;
-          titles = Object.fromEntries(info.layouts);
+          titles = info.layouts;
           metadata = info;
-          next = render(k, info, art);
+          next =
+            k === "moon"
+              ? helpers.moon(info.moon, art, paper)
+              : classic(k)
+                ? await helpers.edition(k, info, art, style)
+                : render(k, info, art);
         }
         if (token !== requestId || !dialog.open) return;
         if (url) URL.revokeObjectURL(url);
@@ -303,13 +379,44 @@
         fit();
         $("#view").scrollTop = 0;
         save.disabled = false;
+        $("#preset").disabled = false;
         collect.hidden = originalOnly;
         $("#gallery").hidden = !originalOnly;
         $("#saved strong").textContent = "保存书摘";
-        say(original ? "仅收藏了成品，更换图片请重新选图。" : message);
+        say(original ? "已保留原成品，可直接下载或更换版式。" : message);
       } catch (e) {
         if (token === requestId) say(status(e));
+      } finally {
+        clearTimeout(waiting);
       }
+    }
+    function artTile(k, label, action) {
+      const slots = [
+        "moon",
+        "mist",
+        "garden",
+        "orchard",
+        "cape",
+        "home",
+        "iris",
+        "snow",
+        "hare",
+        "letter",
+        "calendar",
+        "photo",
+        "pair",
+        "minimal",
+      ];
+      const i = slots.indexOf(k);
+      if (i < 0) return tile(label, artUrl(k) + "&thumb=1", action);
+      const b = tile(label, null, action);
+      const icon = b.querySelector("i");
+      icon.textContent = { letter: "箋", pair: "札", minimal: "句" }[k] || "";
+      icon.setAttribute("aria-hidden", "true");
+      icon.style.backgroundSize = slots.length * 100 + "% 100%";
+      icon.style.backgroundPosition = (100 * i) / (slots.length - 1) + "% 0";
+      icon.className = "swatch";
+      return b;
     }
     function tile(label, src, action, chosen = false) {
       const b = document.createElement("button"),
@@ -323,124 +430,237 @@
         image.src = src;
         wrap.append(image);
       } else {
-        wrap.textContent = "选文过长";
-        b.disabled = true;
+        wrap.textContent = label;
       }
       b.append(wrap, label);
       b.onclick = action;
       return b;
     }
-    let generation = 0;
-    const miniatures = new Map();
-    let titles;
-    async function fill(el, labels, pic) {
-      const id = ++generation;
-      const items = Object.keys(labels);
-      // Reopening a complete picker should only change the selection ring.
-      if (
-        !pic &&
-        items.every(
-          (k, i) =>
-            miniatures.has(k + String(k === "home" && noteAllowed())) &&
-            el.children[i]?.querySelector("canvas") ===
-              miniatures.get(k + String(k === "home" && noteAllowed())),
-        )
-      ) {
-        items.forEach((k, i) =>
-          el.children[i].setAttribute("aria-pressed", key === k),
-        );
-        return;
-      }
-      const buttons = items.map((k) => {
-        const b = tile(
-          labels[k],
-          null,
-          () => preview(k, pic),
-          key === k && pic === media,
-        );
-        b.disabled = false;
-        b.querySelector("i").textContent = "…";
-        return b;
-      });
-      el.replaceChildren(...buttons);
-      let index = 0;
-      async function worker() {
-        while (index < items.length && generation === id) {
-          const i = index++,
-            k = items[i],
-            wrap = buttons[i].querySelector("i");
-          try {
-            const cacheKey = k + String(k === "home" && noteAllowed());
-            if (!pic && miniatures.has(cacheKey)) {
-              wrap.replaceChildren(miniatures.get(cacheKey));
-              continue;
-            }
-            const [{ render }, info, art] = await Promise.all([
-              engine,
-              context(k === "home" && noteAllowed()),
-              picture(k, pic, true),
-            ]);
-            if (generation !== id) return;
-            const mini = render(k, info, art, 0.18);
-            if (!pic) miniatures.set(cacheKey, mini);
-            wrap.replaceChildren(mini);
-            await new Promise((r) => requestAnimationFrame(r));
-          } catch (e) {
-            wrap.textContent = "点按重试";
-            if (generation === id) hint.textContent = status(e);
-          }
-        }
-      }
-      await Promise.all([worker(), worker()]);
+    function input(
+      key,
+      name,
+      value,
+      choices,
+      type = "range",
+      min = 0,
+      max = 100,
+    ) {
+      const l = document.createElement("label");
+      l.textContent = name + " ";
+      const f = document.createElement(choices ? "select" : "input");
+      if (choices) for (const c of choices) f.add(new Option(c, c));
+      else Object.assign(f, { type, min, max });
+      if (type === "checkbox") f.checked = old?.data.style?.[key] ?? value;
+      else f.value = old?.data.style?.[key] ?? value;
+      fields[key] = f;
+      l.append(f);
+      $("#fields").append(l);
     }
-    function art() {
-      tab(false);
-      if (titles) fill($("#list"), titles, null);
-      else
-        context(false)
-          .then((info) => {
-            titles = Object.fromEntries(info.layouts);
-            if (!$("#illustrations").hidden && sheet.open)
-              fill($("#list"), titles, null);
-          })
-          .catch((e) => (hint.textContent = status(e)));
+    input("theme", "纸样", "古典", ["古典", "日历", "墨白", "图片", "共读"]);
+    input("font", "字体", "宋体", ["宋体", "黑体"]);
+    input("ratio", "比例", "竖版", ["竖版", "方形", "横版"]);
+    input("align", "对齐", "左", ["左", "居中", "右"]);
+    input("ink", "文字色", "#39332a", null, "color");
+    for (const [k, n, v, lo, hi] of [
+      ["size", "字号", 48, 24, 86],
+      ["leading", "行距", 165, 130, 230],
+      ["position", "文字位置", 50],
+      ["zoom", "缩放", 100, 100, 300],
+      ["x", "横向取景", 50],
+      ["y", "纵向取景", 50],
+      ["opacity", "背景浓度", 60],
+      ["brightness", "明暗", 100, 10, 180],
+      ["mask", "遮罩", 32],
+    ])
+      input(k, n, v, null, "range", lo, hi);
+
+    for (const [key, name] of [
+      ["title", "书名"],
+      ["author", "作者"],
+      ["date", "日期"],
+    ])
+      input(key, name, true, null, "checkbox");
+    function highlight(k) {
+      for (const b of root.querySelectorAll("[data-key]"))
+        b.setAttribute(
+          "aria-pressed",
+          b.dataset.key === k || family(k)?.[1] === b.dataset.key,
+        );
+      const group = family(k);
+      $("#variant").textContent = group
+        ? (group[1] === k ? group[3] : group[4]) + " · 换版"
+        : "自由排版";
+      $("#variant").disabled = !group;
+      $("#fields").hidden = k !== "free";
+      $("#noteLine").hidden =
+        $("#photos").getAttribute("aria-pressed") === "true" ||
+        !["moon", "home", "duet", "pair", "free"].includes(k);
+      for (const b of root.querySelectorAll("[data-tint]"))
+        b.setAttribute("aria-pressed", b.dataset.tint === tint);
     }
-    function tab(custom) {
-      $("#art").setAttribute("aria-pressed", !custom);
-      $("#photos").setAttribute("aria-pressed", custom);
-      $("#illustrations").hidden = custom;
-      $("#custom").hidden = !custom;
+    function tab(which) {
+      for (const [name, panel] of [
+        ["art", "illustrations"],
+        ["photos", "custom"],
+        ["legacy", "editions"],
+      ]) {
+        $("#" + name).setAttribute("aria-pressed", name === which);
+        $("#" + panel).hidden = name !== which;
+      }
+      sheet.classList.toggle(
+        "expanded",
+        which === "legacy" && !$("#extras").hidden,
+      );
       sheet.scrollTop = 0;
       hint.textContent = "";
+      highlight(selected);
     }
-    notes.onchange = () => {
-      if (key === "home") preview(key, null);
-      else art();
+    async function art() {
+      tab("art");
+      try {
+        if (!titles) titles = (await context(noteAllowed())).layouts;
+        const list = $("#list");
+        if (!list.children.length)
+          for (const [k, label] of titles) {
+            const b = artTile(k, label, () => preview(k));
+            b.dataset.key = k;
+            list.append(b);
+          }
+        highlight(selected);
+      } catch (e) {
+        hint.textContent = status(e);
+      }
+    }
+    function selectClassic(k) {
+      preview(k, usesPhoto(k) ? candidate : null);
+    }
+    for (const [name, k, v] of families) {
+      const b = artTile(k, name, () => selectClassic(selected === k ? v : k));
+      b.dataset.key = k;
+      $("#families").append(b);
+    }
+    $("#variant").onclick = () => {
+      const f = family(selected);
+      if (f) selectClassic(f[1] === selected ? f[2] : f[1]);
     };
-    function formats(pic) {
-      // Keep at most the selected photo and current candidate decoded.
-      if (candidate && candidate !== pic && candidate !== media)
+    $("#advanced").onclick = () => {
+      $("#extras").hidden = !$("#extras").hidden;
+      sheet.classList.toggle("expanded", !$("#extras").hidden);
+      loadPresets();
+    };
+    $("#free").onclick = () => selectClassic("free");
+    $("#fields").oninput = () => selectClassic("free");
+    for (const [color, label] of [
+      ["", "原纸"],
+      ["#e0e7da", "苔绿"],
+      ["#f0dfdc", "浅玫瑰"],
+      ["#d7dfe0", "灰蓝"],
+    ]) {
+      const b = document.createElement("button");
+      b.dataset.tint = color;
+      b.style.background = color || "#ede4ce";
+      b.textContent = label;
+      b.onclick = () => {
+        tint = color;
+        selectClassic(family(selected) ? selected : "letter");
+      };
+      $("#tints").append(b);
+    }
+    let loaded = false;
+    async function loadPresets() {
+      if (loaded) return;
+      try {
+        loaded = true;
+        const { items } = await (await request("?kind=template")).json();
+        for (const r of items)
+          if (!r.archived) {
+            const b = document.createElement("button");
+            b.textContent = r.data.title;
+            b.onclick = () => {
+              const s = r.data.style || {};
+              for (const [k, f] of Object.entries(fields))
+                if (k in s)
+                  f[f.type === "checkbox" ? "checked" : "value"] = s[k];
+              tint = s.tint || "";
+              candidate = r.data.media || null;
+              notes.checked = !notes.disabled && !!s.notes;
+              selectClassic(s.edition || "free");
+            };
+            $("#presets").append(b);
+          }
+      } catch (e) {
+        loaded = false;
+        hint.textContent = status(e);
+      }
+    }
+    async function uploadPhoto(pic) {
+      if (!localPhotos.has(pic)) return pic;
+      const fd = new FormData();
+      // Delay encoding a resized source until an explicit private save.
+      const source = localPhotos.get(pic);
+      fd.append(
+        "file",
+        source instanceof HTMLCanvasElement
+          ? await encode(source, 0.94)
+          : source,
+      );
+      fd.append("compact", "1");
+      const { id } = await (await request("/media", fd)).json();
+      if (pictures.has(pic)) pictures.set(id, pictures.get(pic));
+      if (candidate === pic) candidate = id;
+      if (media === pic) media = id;
+      return id;
+    }
+    $("#preset").onclick = async () => {
+      const title = prompt("模板名称")?.trim();
+      if (!title || save.disabled) return;
+      try {
+        const style = styleFor(key);
+        await request("", {
+          kind: "template",
+          data: { title, style, media: await uploadPhoto(media) },
+        });
+        $("#presets").replaceChildren($("#preset"));
+        loaded = false;
+        loadPresets();
+        hint.textContent = "模板已保存";
+      } catch (e) {
+        hint.textContent = status(e);
+      }
+    };
+    notes.onchange = () =>
+      preview(selected, usesPhoto(selected) ? candidate : null);
+    function formats(pic, choose = true) {
+      if (
+        candidate &&
+        candidate !== pic &&
+        candidate !== media &&
+        !localPhotos.has(candidate)
+      )
         pictures.delete(candidate);
       candidate = pic;
       keep.hidden = !localPhotos.has(pic);
-      sheet.scrollTop = 0;
-      hint.textContent = keep.hidden ? "" : "仅本次使用";
-      return fill($("#formats"), { original: "原幅", mount: "留白" }, pic);
+      $("#formats").replaceChildren();
+      for (const [k, label] of [
+        ["original", "原幅"],
+        ["mount", "留白"],
+      ]) {
+        const b = document.createElement("button");
+        b.dataset.key = k;
+        b.textContent = label;
+        b.onclick = () => preview(k, pic);
+        $("#formats").append(b);
+      }
+      if (choose) preview(photoKey(selected) ? selected : "original", pic);
+      else highlight(selected);
     }
     keep.onclick = async () => {
-      const pic = candidate;
       keep.disabled = true;
       try {
-        const fd = new FormData();
-        fd.append("file", localPhotos.get(pic));
-        fd.append("compact", "1");
-        const r = await (await request("/media", fd)).json();
-        if (candidate === pic) {
-          if (media === pic) media = r.id;
-          if (pictures.has(pic)) pictures.set(r.id, pictures.get(pic));
-          formats(r.id);
-          hint.textContent = "已保存为私人模板";
-        }
+        const pic = candidate,
+          id = await uploadPhoto(pic);
+        if (candidate === id) formats(id, false);
+        hint.textContent = "已保存为私人模板";
         history();
       } catch (e) {
         hint.textContent = status(e);
@@ -473,7 +693,6 @@
             if (!(await eraseStudyImage("media", r.id))) return;
             pictures.delete(r.id);
             if (candidate === r.id) {
-              generation++;
               candidate = null;
               $("#formats").replaceChildren();
             }
@@ -495,12 +714,12 @@
       }
     }
     function photos() {
-      ++generation;
-      tab(true);
+      tab("photos");
       history();
-      if (candidate) formats(candidate);
+      if (candidate) formats(candidate, false);
     }
-    $(".upload").onclick = () => $("#file").click();
+    for (const b of root.querySelectorAll(".upload"))
+      b.onclick = () => $("#file").click();
     $("#file").onchange = async (e) => {
       const f = e.target.files[0];
       e.target.value = "";
@@ -512,29 +731,27 @@
         hint.textContent = "请选用 18 MB 内的 JPG、PNG 或 WebP。";
         return;
       }
-      $(".upload").disabled = true;
+      const uploads = root.querySelectorAll(".upload");
+      for (const button of uploads) button.disabled = true;
+      const token = requestId;
       hint.textContent = "正在处理图片…";
+      const path = URL.createObjectURL(f);
       try {
-        let file = f;
-        if (window.createImageBitmap) {
-          const pic = await createImageBitmap(f);
-          try {
-            const ratio = Math.min(1, 2400 / Math.max(pic.width, pic.height));
-            if (ratio < 1) {
-              const c = document.createElement("canvas");
-              c.width = Math.max(1, Math.round(pic.width * ratio));
-              c.height = Math.max(1, Math.round(pic.height * ratio));
-              c.getContext("2d").drawImage(pic, 0, 0, c.width, c.height);
-              file =
-                (await new Promise((done) =>
-                  c.toBlob(done, "image/webp", 0.95),
-                )) || f;
-            }
-          } finally {
-            pic.close();
-          }
+        const image = new Image();
+        image.src = path;
+        await image.decode();
+        if (!dialog.open || !sheet.open || token !== requestId) return;
+        const ratio = Math.min(1, 2400 / Math.max(image.width, image.height));
+        let source = image;
+        if (ratio < 1) {
+          source = document.createElement("canvas");
+          source.width = Math.max(1, Math.round(image.width * ratio));
+          source.height = Math.max(1, Math.round(image.height * ratio));
+          const c = source.getContext("2d");
+          c.fillStyle = "white";
+          c.fillRect(0, 0, source.width, source.height);
+          c.drawImage(image, 0, 0, source.width, source.height);
         }
-        if (!dialog.open || !sheet.open) return;
         for (const previous of localPhotos.keys()) {
           if (previous !== media) {
             URL.revokeObjectURL(previous);
@@ -542,34 +759,55 @@
             pictures.delete(previous);
           }
         }
-        const path = URL.createObjectURL(file);
-        localPhotos.set(path, file);
-        await formats(path);
+        localPhotos.set(path, ratio < 1 ? source : f);
+        pictures.set(path, Promise.resolve(source));
+        hint.textContent = "";
+        if (!$("#editions").hidden) {
+          candidate = path;
+          selectClassic(
+            ["frame", "free", "photo"].includes(selected) ? selected : "photo",
+          );
+        } else formats(path);
       } catch (e) {
         hint.textContent = status(e);
       } finally {
-        $(".upload").disabled = false;
+        if (!localPhotos.has(path)) {
+          URL.revokeObjectURL(path);
+          if (token !== requestId) hint.textContent = "";
+        }
+        for (const button of uploads) button.disabled = false;
       }
     };
+    function legacy() {
+      tab("legacy");
+      if (!classic(selected)) selectClassic("letter");
+      else if (selected === "free") {
+        $("#extras").hidden = false;
+        sheet.classList.add("expanded");
+        loadPresets();
+      }
+    }
     $("#choose").onclick = () => {
-      sheet.showModal();
-      photoKey(key) ? photos() : art();
+      sheet.show();
+      $("main").classList.add("choosing");
+      if (classic(key)) legacy();
+      else if (photoKey(key)) photos();
+      else art();
+      const selectedButton = sheet.querySelector(
+        "section:not([hidden]) .tile[aria-pressed=true]",
+      );
+      selectedButton?.scrollIntoView({ block: "nearest", inline: "nearest" });
     };
     $("#photos").onclick = photos;
     $("#art").onclick = art;
-    $("#legacy").onclick = () => {
-      sheet.close();
-      close();
-      classic(source, book_id, old);
-    };
+    $("#legacy").onclick = legacy;
     $("#sheet .dismiss").onclick = () => sheet.close();
-    sheet.onclick = (e) => {
-      if (e.target === sheet && e.clientY < sheet.getBoundingClientRect().top)
-        sheet.close();
-    };
     $("#saved .dismiss").onclick = () => saved.close();
     sheet.onclose = () => {
-      if (!sheet.open) generation++;
+      if (!sheet.open) {
+        $("main").classList.remove("choosing");
+        $("#choose").focus();
+      }
     };
     saved.oncancel = (e) => {
       if (busy) e.preventDefault();
@@ -620,6 +858,7 @@
       try {
         const fd = new FormData();
         const p = payload(key, localPhotos.has(media) ? null : media);
+        p.data.localPhoto = localPhotos.has(media);
         fd.append("payload", JSON.stringify({ ...p, proof }));
         fd.append("finished", output, "print.jpg");
         revision = (await (await request("", fd)).json()).item;
@@ -633,7 +872,7 @@
         saved.close();
         if (e.code === "proof_changed") {
           contexts.clear();
-          miniatures.clear();
+
           await preview(key, media, status(e));
         } else say(status(e));
       } finally {
